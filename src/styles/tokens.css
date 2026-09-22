@@ -1,0 +1,172 @@
+/* ------------------------------------------------------------------
+ * 디자인 토큰
+ * 색/간격/타이포/그림자의 단일 출처.
+ * 컴포넌트 CSS는 반드시 여기 변수만 참조한다. (하드코딩 색상 금지)
+ * ------------------------------------------------------------------ */
+
+:root {
+  /* 브랜드 · 여정의 코랄 오렌지 */
+  --brand-50: #fff4ef;
+  --brand-100: #ffe6da;
+  --brand-200: #ffd0bb;
+  --brand-300: #ffb193;
+  --brand-400: #fb8c63;
+  --brand-500: #f2683c;
+  --brand-600: #e14e21;
+  --brand-700: #bb3d17;
+
+  /* 중립 */
+  --neutral-0: #ffffff;
+  --neutral-50: #fdf8f4;
+  --neutral-100: #f7f0e9;
+  --neutral-200: #ece2d8;
+  --neutral-300: #dbcec1;
+  --neutral-400: #b3a498;
+  --neutral-500: #8a7c71;
+  --neutral-600: #655a51;
+  --neutral-700: #463d36;
+  --neutral-800: #2c2622;
+  --neutral-900: #1b1714;
+
+  /* 의미 색상 */
+  --info-500: #2f7dd1;
+  --info-50: #e9f2fb;
+  --success-500: #2f9e6f;
+  --success-50: #e8f6f0;
+  --warning-500: #d99621;
+  --warning-50: #fdf3e0;
+  --danger-500: #d8422c;
+  --danger-600: #b8321f;
+  --danger-50: #fdeceb;
+
+  /* 지도 */
+  --map-water: #b9dcf0;
+  --map-land: #eef3e6;
+  --map-route: var(--brand-500);
+  --map-route-soft: var(--brand-300);
+
+  /* 반경 */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-full: 999px;
+
+  /* 간격 (4px 스케일) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+
+  /* 타이포 · --font-scale 은 설정(글자 크기)에서 덮어쓴다 */
+  --font-scale: 1;
+  --font-sans: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+    'Malgun Gothic', system-ui, sans-serif;
+  --fs-xs: calc(11px * var(--font-scale));
+  --fs-sm: calc(12.5px * var(--font-scale));
+  --fs-md: calc(14px * var(--font-scale));
+  --fs-lg: calc(16px * var(--font-scale));
+  --fs-xl: calc(19px * var(--font-scale));
+  --fs-2xl: calc(23px * var(--font-scale));
+  --fs-3xl: calc(30px * var(--font-scale));
+
+  /* 그림자 */
+  --shadow-sm: 0 1px 2px rgba(44, 38, 34, 0.06), 0 1px 3px rgba(44, 38, 34, 0.04);
+  --shadow-md: 0 4px 14px rgba(44, 38, 34, 0.08);
+  --shadow-lg: 0 18px 44px rgba(44, 38, 34, 0.16);
+
+  --transition: 160ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 레이아웃 */
+  --sidebar-w: 236px;
+  --chat-w: 336px;
+  --topbar-h: 56px;
+}
+
+/* ---------------- 라이트 테마 (기본) ---------------- */
+:root,
+[data-theme='light'] {
+  --bg-app: var(--neutral-50);
+  --bg-surface: var(--neutral-0);
+  --bg-surface-2: var(--neutral-100);
+  --bg-sunken: #f3ebe3;
+  --bg-sidebar: #fbf4ed;
+  --bg-hover: rgba(242, 104, 60, 0.07);
+  --bg-selected: var(--brand-50);
+  --bg-scrim: rgba(43, 32, 26, 0.48);
+
+  --text-strong: var(--neutral-900);
+  --text-body: var(--neutral-700);
+  --text-muted: var(--neutral-500);
+  --text-faint: var(--neutral-400);
+  --text-on-brand: #ffffff;
+
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+  --border-brand: var(--brand-300);
+
+  --accent: var(--brand-500);
+  --accent-hover: var(--brand-600);
+  --accent-soft: var(--brand-50);
+  --focus-ring: rgba(242, 104, 60, 0.35);
+}
+
+/* ---------------- 다크 테마 ---------------- */
+[data-theme='dark'] {
+  --bg-app: #17130f;
+  --bg-surface: #201b17;
+  --bg-surface-2: #2a231e;
+  --bg-sunken: #16120f;
+  --bg-sidebar: #1c1714;
+  --bg-hover: rgba(251, 140, 99, 0.12);
+  --bg-selected: rgba(251, 140, 99, 0.16);
+  --bg-scrim: rgba(0, 0, 0, 0.62);
+
+  --text-strong: #f6efe9;
+  --text-body: #ddd1c7;
+  --text-muted: #a99b90;
+  --text-faint: #7d7168;
+  --text-on-brand: #1b1714;
+
+  --border: #352c26;
+  --border-strong: #493d35;
+  --border-brand: #7a4128;
+
+  --accent: var(--brand-400);
+  --accent-hover: var(--brand-300);
+  --accent-soft: rgba(251, 140, 99, 0.14);
+  --focus-ring: rgba(251, 140, 99, 0.45);
+
+  --map-water: #1f3a4a;
+  --map-land: #24291f;
+
+  --info-50: rgba(47, 125, 209, 0.16);
+  --success-50: rgba(47, 158, 111, 0.16);
+  --warning-50: rgba(217, 150, 33, 0.16);
+  --danger-50: rgba(216, 66, 44, 0.16);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------------- 고대비 모드 ---------------- */
+[data-contrast='high'] {
+  --text-body: var(--text-strong);
+  --text-muted: var(--text-body);
+  --border: var(--text-strong);
+  --border-strong: var(--text-strong);
+  --shadow-sm: none;
+  --shadow-md: none;
+}
+
+[data-contrast='high'] [data-theme='dark'],
+[data-theme='dark'][data-contrast='high'] {
+  --border: #f6efe9;
+}

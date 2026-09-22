@@ -1,0 +1,24 @@
+.notfound {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-8);
+  text-align: center;
+}
+
+.notfound__title {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.notfound__desc {
+  max-width: 380px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  margin-bottom: var(--sp-2);
+}

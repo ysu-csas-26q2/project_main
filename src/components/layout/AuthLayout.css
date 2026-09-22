@@ -1,0 +1,160 @@
+.auth {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-8) var(--sp-4);
+  background:
+    radial-gradient(1100px 520px at 12% -10%, var(--brand-100), transparent 70%),
+    radial-gradient(900px 480px at 100% 110%, var(--brand-50), transparent 65%),
+    var(--bg-app);
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 404px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+/* ----- 히어로 ----- */
+.auth__hero {
+  position: relative;
+  padding: var(--sp-5);
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(20, 12, 8, 0.15) 0%, rgba(20, 12, 8, 0.72) 100%),
+    linear-gradient(135deg, #3a2419 0%, #7d3a1d 55%, #c9552a 100%);
+}
+
+.auth__hero--signup {
+  background:
+    linear-gradient(180deg, rgba(14, 16, 26, 0.2) 0%, rgba(14, 16, 26, 0.74) 100%),
+    linear-gradient(135deg, #1d2740 0%, #5c3c4f 50%, #d2673a 100%);
+}
+
+/* 히어로 안의 로고는 흰색으로 */
+.auth__hero .logo,
+.auth__hero .logo__text {
+  color: #fff;
+}
+
+.auth__hero .logo__mark {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(4px);
+}
+
+.auth__hero-title {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+/* ----- 본문 ----- */
+.auth__body {
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.auth__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth__title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.auth__description {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.auth__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.auth__link {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.auth__link:hover {
+  color: var(--accent);
+}
+
+/* ----- 구분선 ----- */
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth__google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 11px var(--sp-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: background var(--transition);
+}
+
+.auth__google:hover {
+  background: var(--bg-surface-2);
+}
+
+.auth__footer {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  background: var(--bg-surface-2);
+}
+
+.auth__footer a {
+  font-weight: 600;
+  margin-left: 4px;
+}

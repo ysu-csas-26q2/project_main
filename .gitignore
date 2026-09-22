@@ -1,0 +1,23 @@
+node_modules
+dist
+dist-ssr
+*.local
+
+# 환경 변수 (DB 비밀번호, JWT 키)
+.env
+.env.*
+!.env.example
+.DS_Store
+.vite
+*.tsbuildinfo
+
+# 에디터
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# 로그
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

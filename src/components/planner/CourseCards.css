@@ -1,0 +1,102 @@
+.courses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3);
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition:
+    border-color var(--transition),
+    background var(--transition),
+    box-shadow var(--transition);
+}
+
+.course:hover {
+  border-color: var(--border-brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.course.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.course__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.course__badge {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.course__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course__check {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.course__highlights {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.5;
+  /* 한국어 단어 중간에서 줄바꿈되지 않도록 */
+  word-break: keep-all;
+}
+
+.course__price {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+/* ----- 채팅 말풍선 안 축약형 ----- */
+.courses--compact {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.courses--compact .course {
+  padding: 8px var(--sp-3);
+  border-radius: var(--r-sm);
+}
+
+@media (max-width: 1280px) {
+  .courses {
+    grid-template-columns: 1fr 1fr;
+  }
+}

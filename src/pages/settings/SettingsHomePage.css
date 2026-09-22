@@ -1,0 +1,125 @@
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: linear-gradient(140deg, var(--accent-soft), var(--bg-surface) 60%);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-card__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-card__name {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.profile-card__email {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* ----- 요약 카드 그리드 ----- */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp-3);
+}
+
+.summary-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--transition),
+    background var(--transition),
+    transform var(--transition);
+}
+
+.summary-card:hover {
+  border-color: var(--border-brand);
+  background: var(--accent-soft);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.summary-card__label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.summary-card__value {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.summary-card__arrow {
+  position: absolute;
+  top: 50%;
+  right: var(--sp-4);
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  font-size: var(--fs-lg);
+}
+
+/* ----- 위험 동작 ----- */
+.summary-danger {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.summary-danger__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-body);
+  text-decoration: none;
+  transition:
+    border-color var(--transition),
+    background var(--transition);
+}
+
+.summary-danger__item:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-2);
+  text-decoration: none;
+}
+
+.summary-danger__item--danger {
+  color: var(--danger-500);
+}
+
+.summary-danger__item--danger:hover {
+  border-color: var(--danger-500);
+  background: var(--danger-50);
+}
+
+@media (max-width: 620px) {
+  .summary-danger {
+    grid-template-columns: 1fr;
+  }
+}

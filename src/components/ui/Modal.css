@@ -1,0 +1,125 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-6);
+  background: var(--bg-scrim);
+  animation: modal-scrim 140ms ease-out;
+}
+
+.modal__panel {
+  width: 100%;
+  max-height: calc(100vh - var(--sp-12));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  animation: modal-pop 180ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.modal__panel--sm {
+  max-width: 400px;
+}
+.modal__panel--md {
+  max-width: 480px;
+}
+.modal__panel--lg {
+  max-width: 620px;
+}
+
+.modal__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-5) var(--sp-3);
+}
+
+.modal__header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal__badge {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-full);
+  background: var(--danger-50);
+  color: var(--danger-500);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--fs-md);
+}
+
+.modal__title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text-strong);
+  line-height: 1.35;
+}
+
+.modal__description {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.modal__close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+  transition:
+    background var(--transition),
+    color var(--transition);
+}
+
+.modal__close:hover {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+
+.modal__body {
+  padding: 0 var(--sp-5) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--border);
+}
+
+@keyframes modal-scrim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

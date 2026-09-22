@@ -1,0 +1,191 @@
+.sidebar {
+  width: var(--sidebar-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar__top {
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.sidebar__new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px var(--sp-3);
+  border-radius: var(--r-sm);
+  border: 1px dashed var(--border-brand);
+  background: var(--bg-surface);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+
+.sidebar__new:hover {
+  background: var(--accent-soft);
+  border-style: solid;
+}
+
+.sidebar__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.sidebar__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar__heading {
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
+}
+
+.sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar__empty {
+  padding: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+/* ----- 여행 항목 ----- */
+.trip-item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+  transition: background var(--transition);
+}
+
+.trip-item:hover {
+  background: var(--bg-hover);
+}
+
+.trip-item.is-active {
+  background: var(--bg-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.trip-item__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px var(--sp-2);
+  text-align: left;
+}
+
+.trip-item__emoji {
+  flex: none;
+  font-size: var(--fs-md);
+}
+
+.trip-item__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.trip-item__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-item__meta {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-item__star {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  border-radius: var(--r-xs);
+  color: var(--text-faint);
+  font-size: var(--fs-md);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.trip-item:hover .trip-item__star,
+.trip-item__star[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.trip-item__star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* ----- 계정 영역 ----- */
+.sidebar__account {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--transition);
+}
+
+.sidebar__account:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.sidebar__account-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar__account-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.sidebar__account-email {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar__gear {
+  flex: none;
+  color: var(--text-faint);
+}

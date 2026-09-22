@@ -1,0 +1,62 @@
+/* 설정 하위 화면에서만 쓰는 소규모 레이아웃 */
+
+.security-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.notif-timing {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+/* 로그아웃 · 계정 삭제 확인 화면 */
+.confirm-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.confirm-card--danger {
+  border-color: var(--danger-500);
+  background: linear-gradient(160deg, var(--danger-50), var(--bg-surface) 60%);
+}
+
+.confirm-card__note {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.confirm-card__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-body);
+}
+
+.confirm-card__list li {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.confirm-card__list li::before {
+  content: '•';
+  color: var(--accent);
+}
+
+.confirm-card__actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}

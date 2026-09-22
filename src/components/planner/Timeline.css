@@ -1,0 +1,111 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline__item {
+  display: grid;
+  grid-template-columns: 52px 26px 1fr;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+
+.timeline__item:last-child {
+  padding-bottom: 0;
+}
+
+.timeline__time {
+  padding-top: 3px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-strong);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline__rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* 점과 점을 잇는 세로선 */
+.timeline__rail::before {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: calc(var(--sp-4) * -1);
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline__item:last-child .timeline__rail::before {
+  display: none;
+}
+
+.timeline__dot {
+  position: relative;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-full);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.timeline__dot--arrive,
+.timeline__dot--activity {
+  background: var(--accent-soft);
+  border-color: var(--border-brand);
+}
+
+.timeline__dot--lunch,
+.timeline__dot--dinner {
+  background: var(--warning-50);
+  border-color: var(--warning-500);
+}
+
+.timeline__dot--move {
+  background: var(--info-50);
+  border-color: var(--info-500);
+}
+
+.timeline__content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.timeline__duration {
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--bg-surface-2);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.timeline__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-strong);
+  line-height: 1.45;
+}
+
+.timeline__desc {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.55;
+}

@@ -1,0 +1,78 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.field__control {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 0 var(--sp-3);
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition);
+}
+
+.field__control:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.field__control--error {
+  border-color: var(--danger-500);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 10px 0;
+  font-size: var(--fs-md);
+  color: var(--text-strong);
+}
+
+.field__input::placeholder {
+  color: var(--text-faint);
+}
+
+.field__trailing {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* 비밀번호 보기/숨기기 같은 인라인 토글 */
+.field__toggle {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 2px 4px;
+  border-radius: var(--r-xs);
+}
+
+.field__toggle:hover {
+  color: var(--accent);
+}
+
+.field__error {
+  font-size: var(--fs-xs);
+  color: var(--danger-500);
+}
+
+.field__hint {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}

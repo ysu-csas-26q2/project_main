@@ -1,0 +1,109 @@
+.share__block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share__label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.share__link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 5px 6px 5px var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-surface-2);
+}
+
+.share__link-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: var(--fs-sm);
+  color: var(--text-body);
+}
+
+.share__invite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.share__invite-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.share__invite .btn {
+  margin-top: 1px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.share__people {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share__person {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 8px var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+}
+
+.share__person-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.share__person-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.share__person-email {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share__person-remove {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  display: grid;
+  place-items: center;
+}
+
+.share__person-remove:hover {
+  background: var(--danger-50);
+  color: var(--danger-500);
+}
+
+.share__empty {
+  padding: var(--sp-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  text-align: center;
+}

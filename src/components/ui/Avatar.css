@@ -1,0 +1,28 @@
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.avatar--sm {
+  width: 26px;
+  height: 26px;
+  font-size: var(--fs-xs);
+}
+
+.avatar--md {
+  width: 34px;
+  height: 34px;
+  font-size: var(--fs-md);
+}
+
+.avatar--lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--fs-xl);
+}

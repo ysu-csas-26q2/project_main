@@ -1,0 +1,39 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.logo:hover {
+  text-decoration: none;
+}
+
+.logo__mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--text-on-brand);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.logo__text {
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+}
+
+.logo--md .logo__mark {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+}
+
+.logo--md .logo__text {
+  font-size: var(--fs-xl);
+}
