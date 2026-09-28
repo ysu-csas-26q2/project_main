@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import { checkAiConfig } from './ai/client.js'
 import { aiRouter } from './ai/router.js'
 import { authRouter } from './auth.js'
 import { ensureSchema, pool } from './db.js'
@@ -18,10 +19,6 @@ app.use('/api/auth', authRouter)
 app.use('/api/trips', tripsRouter)
 app.use('/api/ai', aiRouter)
 
-if (!env.ai.apiKey) {
-  console.warn('[yeojeong-server] ANTHROPIC_API_KEY 가 없어 AI 채팅은 503 을 돌려줍니다.')
-}
-
 app.use((_req, res) => {
   res.status(404).json({ code: 'NOT_FOUND', message: '요청한 경로를 찾을 수 없어요.' })
 })
@@ -32,6 +29,11 @@ async function main() {
   app.listen(env.port, () => {
     console.log(`[yeojeong-server] http://localhost:${env.port}`)
   })
+
+  /* 키·모델을 기동 시 한 번 확인해 로그로 남긴다 (실패해도 서버는 계속 뜬다) */
+  const ai = await checkAiConfig()
+  if (ai.ok) console.log(`[yeojeong-server] AI 준비 완료 (model=${ai.model})`)
+  else console.warn(`[yeojeong-server] AI 사용 불가 (model=${ai.model}): ${ai.error}`)
 }
 
 main().catch(async (err) => {

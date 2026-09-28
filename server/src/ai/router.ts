@@ -15,6 +15,7 @@ import {
   type ChatMessage,
   type TripSummary,
 } from '../trips/repo.js'
+import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
 import { buildSystemPrompt } from './prompt.js'
 import { structuredReplySchema, type AiStructuredReply } from './schema.js'
@@ -57,11 +58,20 @@ function parseChatRequest(body: unknown): ChatRequest {
   return { tripId, text: text.slice(0, MAX_MESSAGE_CHARS) }
 }
 
+/** ```json ... ``` 코드펜스나 앞뒤 설명이 붙어 있어도 첫 JSON 객체만 뽑아낸다 (폴백 경로용). */
+function extractJson(text: string): string {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  if (fenced?.[1]) return fenced[1].trim()
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  return start >= 0 && end > start ? text.slice(start, end + 1) : text.trim()
+}
+
 /** 구조화 출력 텍스트 블록을 파싱하고 최소한의 형태 검증을 한다. */
 function parseStructuredReply(text: string): AiStructuredReply {
   let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    parsed = JSON.parse(extractJson(text))
   } catch {
     throw new HttpError(502, 'AI_BAD_RESPONSE', 'AI 응답을 해석하지 못했어요. 다시 시도해 주세요.')
   }
@@ -105,42 +115,52 @@ function toAnthropicMessages(
   return out
 }
 
-let client: Anthropic | null = null
-function getClient(): Anthropic {
-  if (!env.ai.apiKey) {
-    throw new HttpError(503, 'AI_UNAVAILABLE', 'AI 기능이 아직 설정되지 않았어요. 관리자에게 문의해 주세요.')
-  }
-  client ??= new Anthropic({ apiKey: env.ai.apiKey })
-  return client
+/**
+ * 구조화 출력(output_config)을 모델/계정이 지원하지 않아 400 이 난 경우인지.
+ * 이때는 프롬프트로 JSON 형식을 지시하는 폴백으로 다시 시도한다.
+ */
+function isStructuredOutputRejected(err: unknown): boolean {
+  if (!(err instanceof Anthropic.APIError) || err.status !== 400) return false
+  const text = JSON.stringify(err.error ?? err.message).toLowerCase()
+  return /output_config|output_format|json_schema|structured/.test(text)
 }
+
+/** 구조화 출력을 못 쓸 때 시스템 프롬프트에 덧붙이는 JSON 지시 */
+const jsonFallbackInstruction = () =>
+  `\n\n## 출력 형식 (중요)\n다른 설명 없이 아래 JSON Schema 를 만족하는 JSON 객체 하나만 출력하세요. 코드펜스(\`\`\`)도 쓰지 마세요.\n${JSON.stringify(structuredReplySchema)}`
 
 async function askClaude(
   anthropic: Anthropic,
   currentTrip: ClientTrip | null,
   history: { role: 'user' | 'ai'; text: string }[],
 ): Promise<AiStructuredReply> {
+  const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date())
+  const messages = toAnthropicMessages(history)
+
   let response: Anthropic.Message
   try {
-    response = await anthropic.messages.create({
-      model: env.ai.model,
-      max_tokens: env.ai.maxOutputTokens,
-      system: buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date()),
-      messages: toAnthropicMessages(history),
-      output_config: {
-        format: { type: 'json_schema', schema: structuredReplySchema },
-      },
-    })
-  } catch (err) {
-    if (err instanceof Anthropic.APIError) {
-      console.error('[ai] Anthropic API error', err.status, err.message)
-      if (err.status === 401) {
-        throw new HttpError(503, 'AI_UNAVAILABLE', 'AI 서비스 인증에 실패했어요. 관리자에게 문의해 주세요.')
-      }
-      if (err.status === 429 || err.status === 529) {
-        throw new HttpError(503, 'AI_BUSY', 'AI 서비스가 혼잡해요. 잠시 후 다시 시도해 주세요.')
-      }
-      throw new HttpError(502, 'AI_ERROR', 'AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.')
+    try {
+      response = await anthropic.messages.create({
+        model: env.ai.model,
+        max_tokens: env.ai.maxOutputTokens,
+        system,
+        messages,
+        output_config: {
+          format: { type: 'json_schema', schema: structuredReplySchema },
+        },
+      })
+    } catch (err) {
+      if (!isStructuredOutputRejected(err)) throw err
+      console.warn('[ai] 구조화 출력이 거부되어 프롬프트 JSON 폴백으로 재시도합니다.')
+      response = await anthropic.messages.create({
+        model: env.ai.model,
+        max_tokens: env.ai.maxOutputTokens,
+        system: system + jsonFallbackInstruction(),
+        messages,
+      })
     }
+  } catch (err) {
+    if (err instanceof Anthropic.APIError) throw toHttpError(err)
     throw err
   }
 
@@ -157,6 +177,16 @@ async function askClaude(
 }
 
 export const aiRouter = Router()
+
+/** GET /api/ai/health → { ok, configured, model, error? }  (키·모델이 실제로 쓸 수 있는지 확인) */
+aiRouter.get('/health', async (_req, res, next) => {
+  try {
+    const health = await checkAiConfig()
+    res.status(health.ok ? 200 : 503).json(health)
+  } catch (err) {
+    next(err)
+  }
+})
 
 /**
  * POST /api/ai/chat

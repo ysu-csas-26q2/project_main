@@ -35,6 +35,7 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
 | `PATCH` | `/api/trips/:id` | `{ bookmarked }` → `{ summary }` |
 | `DELETE` | `/api/trips/:id` | 여행 + 대화 삭제 → `204` |
 | `POST` | `/api/ai/chat` | `{ tripId: string \| null, text }` → `{ tripId, userMessage, message, trip: Trip \| null, summary }` |
+| `GET` | `/api/ai/health` | 키·모델 점검 → `{ ok, configured, model, error? }` (로그인 불필요, 토큰 소모 없음) |
 
 에러 응답은 항상 `{ code, message, field? }` 형태이며, `field` 가 있으면 프론트가 해당 입력칸 아래에 메시지를 표시합니다.
 
@@ -56,6 +57,10 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
   프론트 `Trip` 타입 그대로 내려줍니다. 프론트는 이를 `setTrip` 하면 타임라인·지도·동선·예산이 모두 갱신됩니다.
 - `ANTHROPIC_API_KEY` 가 없으면 서버는 뜨지만 이 엔드포인트는 `503 AI_UNAVAILABLE` 을 돌려줍니다.
   모델은 `ANTHROPIC_MODEL` 로 바꿀 수 있습니다(기본 `claude-sonnet-5`).
+- 기동 시 키·모델을 한 번 점검해 `AI 준비 완료` / `AI 사용 불가: <원인>` 을 로그로 남기고, `GET /api/ai/health` 로도 확인할 수 있습니다.
+  Anthropic 이 400/403 을 돌려주면(크레딧 부족, 권한 등) 그 메시지를 채팅 에러 말풍선에 그대로 보여줍니다.
+- 모델/계정이 구조화 출력을 지원하지 않아 400 이 나면, 프롬프트로 JSON 형식을 지시하는 방식으로 자동 재시도합니다.
+- 일정 생성은 20~40초 걸릴 수 있으므로 Nginx 뒤에 두면 `/api/` location 에 `proxy_read_timeout 120s;` 를 넣어 주세요.
 
 프론트를 서버와 다른 도메인에 배포할 때는 `VITE_API_URL=https://api.example.com` 을 빌드 환경 변수로 넣고,
 서버의 `CORS_ORIGIN` 에 프론트 도메인을 추가합니다.
