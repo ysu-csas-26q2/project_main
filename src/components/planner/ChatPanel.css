@@ -116,6 +116,13 @@
   color: var(--text-muted);
 }
 
+/* API 실패 등 안내 말풍선 */
+.chat-msg--ai .chat-bubble.is-error {
+  background: var(--danger-50);
+  border-color: var(--danger-500);
+  color: var(--danger-600);
+}
+
 .chat-typing {
   display: inline-flex;
   gap: 3px;

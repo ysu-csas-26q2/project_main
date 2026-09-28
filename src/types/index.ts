@@ -13,15 +13,18 @@ export interface User {
 
 export type TransportMode = 'KTX' | '고속버스' | '지하철' | '항공' | '버스' | '무궁화' | '기차' | '택시' | '도보'
 
-/** 사이드바의 최근 검색 / 북마크 항목 */
+/** 사이드바의 최근 검색 / 북마크 항목 (서버 GET /api/trips 응답과 동일) */
 export interface TripSummary {
   id: string
   emoji: string
   title: string
   /** "KTX · 11월 3일 출발" 처럼 표시되는 보조 설명 */
   meta: string
-  transport: TransportMode
   bookmarked: boolean
+  /** 일정이 만들어졌는지. false 면 아직 대화만 있는 상태 */
+  hasPlan: boolean
+  /** ISO 문자열 */
+  updatedAt: string
 }
 
 /** AI가 제안하는 코스 후보 (A/B/C) */
@@ -147,7 +150,10 @@ export interface ChatMessage {
   hint?: string
   /** "2일차 점심 자갈치시장 수정 완료" 같은 변경 확인 배지 */
   confirmation?: string
+  /** AI 응답을 기다리는 중 표시용 말풍선 */
   pending?: boolean
+  /** API 실패 등으로 만들어진 안내 말풍선 (대화 이력으로 서버에 보내지 않음) */
+  error?: boolean
 }
 
 /* ----------------------------- 설정 ----------------------------- */

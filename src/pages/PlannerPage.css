@@ -19,6 +19,34 @@
   padding: var(--sp-5);
 }
 
+/* 열려 있는 여행이 없을 때의 안내 */
+.planner__empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin: var(--sp-5);
+  padding: var(--sp-6);
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface-2);
+}
+
+.planner__empty-title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.planner__empty-desc {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
 @media (max-width: 900px) {
   .planner {
     flex-direction: column;

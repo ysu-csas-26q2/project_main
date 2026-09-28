@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/ui'
 import { Logo } from './Logo'
 import { useAuth } from '@/context/AuthContext'
+import { useToast } from '@/context/ToastContext'
 import { useTrip } from '@/context/TripContext'
 import type { TripSummary } from '@/types'
 import './Sidebar.css'
@@ -10,16 +11,20 @@ interface TripListProps {
   heading: string
   trips: TripSummary[]
   activeTripId: string
+  loading: boolean
   onSelect: (id: string) => void
   onToggleBookmark: (id: string) => void
+  onDelete: (trip: TripSummary) => void
 }
 
 function TripList({
   heading,
   trips,
   activeTripId,
+  loading,
   onSelect,
   onToggleBookmark,
+  onDelete,
 }: TripListProps) {
   return (
     <section className="sidebar__section">
@@ -54,10 +59,20 @@ function TripList({
               >
                 {trip.bookmarked ? '★' : '☆'}
               </button>
+              <button
+                type="button"
+                className="trip-item__delete"
+                aria-label={`${trip.title} 삭제`}
+                onClick={() => onDelete(trip)}
+              >
+                ×
+              </button>
             </div>
           </li>
         ))}
-        {trips.length === 0 && <li className="sidebar__empty">아직 없어요.</li>}
+        {trips.length === 0 && (
+          <li className="sidebar__empty">{loading ? '불러오는 중…' : '아직 없어요.'}</li>
+        )}
       </ul>
     </section>
   )
@@ -67,12 +82,28 @@ function TripList({
 export function Sidebar() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { recents, bookmarks, activeTripId, selectTrip, createTrip, toggleBookmark } =
-    useTrip()
+  const { showToast } = useToast()
+  const {
+    recents,
+    bookmarks,
+    activeTripId,
+    isLoadingList,
+    selectTrip,
+    createTrip,
+    toggleBookmark,
+    deleteTrip,
+  } = useTrip()
 
   const handleSelect = (id: string) => {
     selectTrip(id)
     navigate('/planner')
+  }
+
+  const handleDelete = (trip: TripSummary) => {
+    if (!window.confirm(`"${trip.title}" 여행과 대화를 삭제할까요?`)) return
+    deleteTrip(trip.id)
+      .then(() => showToast('여행을 삭제했어요.', 'success'))
+      .catch(() => showToast('여행을 삭제하지 못했어요.', 'danger'))
   }
 
   return (
@@ -96,15 +127,19 @@ export function Sidebar() {
           heading="최근 검색"
           trips={recents}
           activeTripId={activeTripId}
+          loading={isLoadingList}
           onSelect={handleSelect}
           onToggleBookmark={toggleBookmark}
+          onDelete={handleDelete}
         />
         <TripList
           heading="북마크 여행"
           trips={bookmarks}
           activeTripId={activeTripId}
+          loading={isLoadingList}
           onSelect={handleSelect}
           onToggleBookmark={toggleBookmark}
+          onDelete={handleDelete}
         />
       </div>
 

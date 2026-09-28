@@ -1,13 +1,13 @@
 import { Card } from '@/components/ui'
 import { DayRouteList, legDuration, transportChain } from '@/components/map/RouteSummary'
 import { TripHeader } from './TripHeader'
-import { useTrip } from '@/context/TripContext'
+import { useActiveTrip } from '@/context/TripContext'
 import { formatDuration } from '@/lib/format'
 import './RouteView.css'
 
 /** 동선 뷰 — 일자별 이동 구간을 표 형태로 모아 본다 */
 export function RouteView() {
-  const { trip, setDayFilter, setSelectedDay, setView } = useTrip()
+  const { trip, setDayFilter, setSelectedDay, setView } = useActiveTrip()
   const course = trip.courses.find((c) => c.id === trip.courseId) ?? trip.courses[0]
 
   const openOnMap = (day: number) => {

@@ -7,12 +7,12 @@ import { DayTabs } from './DayTabs'
 import { Timeline } from './Timeline'
 import { TrainCard } from './TrainCard'
 import { TripHeader } from './TripHeader'
-import { useTrip, type PlannerView } from '@/context/TripContext'
+import { useActiveTrip, type PlannerView } from '@/context/TripContext'
 import './TimelineView.css'
 
 /** 타임라인 뷰 — 일정 상세 + 우측 요약 레일 */
 export function TimelineView() {
-  const { trip, selectedDay, setSelectedDay, selectCourse, setView } = useTrip()
+  const { trip, selectedDay, setSelectedDay, selectCourse, setView } = useActiveTrip()
   const course = trip.courses.find((c) => c.id === trip.courseId) ?? trip.courses[0]
   const day = trip.days.find((d) => d.day === selectedDay) ?? trip.days[0]
 

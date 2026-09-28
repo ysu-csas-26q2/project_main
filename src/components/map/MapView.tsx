@@ -3,14 +3,14 @@ import { Card, SegmentedControl } from '@/components/ui'
 import { TripHeader } from '@/components/planner/TripHeader'
 import { MapCanvas } from './MapCanvas'
 import { DayRouteList, RouteOverview, legDuration } from './RouteSummary'
-import { useTrip, type DayFilter } from '@/context/TripContext'
+import { useActiveTrip, type DayFilter } from '@/context/TripContext'
 import { formatDuration } from '@/lib/format'
 import { placesForFilter } from '@/lib/route'
 import './MapView.css'
 
 /** 지도 뷰 — 전체/Day 별 동선을 지도와 요약으로 보여준다 */
 export function MapView() {
-  const { trip, dayFilter, setDayFilter, setSelectedDay } = useTrip()
+  const { trip, dayFilter, setDayFilter, setSelectedDay } = useActiveTrip()
   const course = trip.courses.find((c) => c.id === trip.courseId) ?? trip.courses[0]
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
 
@@ -67,7 +67,7 @@ export function MapView() {
 
         <div className="map-view__canvas">
           <MapCanvas
-            regionLabel="대한민국 부산광역시"
+            regionLabel={trip.destination}
             places={places}
             selectedPlaceId={selectedPlaceId}
             onSelectPlace={(id) =>

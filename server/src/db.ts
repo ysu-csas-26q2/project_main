@@ -13,7 +13,7 @@ export const pool = mariadb.createPool({
   bigIntAsNumber: true,
 })
 
-/** 서버 기동 시 users 테이블이 없으면 생성한다. (schema.sql 과 동일) */
+/** 서버 기동 시 테이블이 없으면 생성한다. (schema.sql 과 동일) */
 export async function ensureSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -28,6 +28,41 @@ export async function ensureSchema() {
       UNIQUE KEY uq_users_email (email)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
+
+  /* 여행(=대화 1개). data 가 NULL 이면 아직 일정이 만들어지지 않은 대화 중 상태 */
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS trips (
+      id          CHAR(36)     NOT NULL,
+      user_id     CHAR(36)     NOT NULL,
+      title       VARCHAR(100) NOT NULL,
+      data        LONGTEXT     NULL,
+      bookmarked  TINYINT(1)   NOT NULL DEFAULT 0,
+      created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      KEY idx_trips_user_updated (user_id, updated_at),
+      CONSTRAINT fk_trips_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+
+  /* 여행별 대화. seq 로 순서를 보장한다 */
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      seq          BIGINT       NOT NULL AUTO_INCREMENT,
+      id           CHAR(36)     NOT NULL,
+      trip_id      CHAR(36)     NOT NULL,
+      role         ENUM('user','ai') NOT NULL,
+      text         TEXT         NOT NULL,
+      hint         TEXT         NULL,
+      confirmation VARCHAR(255) NULL,
+      course_ids   TEXT         NULL,
+      created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (seq),
+      UNIQUE KEY uq_chat_messages_id (id),
+      KEY idx_chat_messages_trip (trip_id, seq),
+      CONSTRAINT fk_chat_messages_trip FOREIGN KEY (trip_id) REFERENCES trips (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
 }
 
 export interface UserRow {
@@ -38,4 +73,28 @@ export interface UserRow {
   avatar_emoji: string
   created_at: Date
   updated_at: Date
+}
+
+export interface TripRow {
+  id: string
+  user_id: string
+  title: string
+  /** Trip JSON 문자열. 일정이 아직 없으면 null */
+  data: string | null
+  bookmarked: number
+  created_at: Date
+  updated_at: Date
+}
+
+export interface ChatMessageRow {
+  seq: number
+  id: string
+  trip_id: string
+  role: 'user' | 'ai'
+  text: string
+  hint: string | null
+  confirmation: string | null
+  /** JSON 배열 문자열 */
+  course_ids: string | null
+  created_at: Date
 }

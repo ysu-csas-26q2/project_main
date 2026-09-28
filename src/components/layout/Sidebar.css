@@ -139,12 +139,37 @@
 }
 
 .trip-item:hover .trip-item__star,
+.trip-item__star:focus-visible,
 .trip-item__star[aria-pressed='true'] {
   opacity: 1;
 }
 
 .trip-item__star[aria-pressed='true'] {
   color: var(--accent);
+}
+
+.trip-item__delete {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  border-radius: var(--r-xs);
+  color: var(--text-faint);
+  font-size: var(--fs-md);
+  line-height: 1;
+  opacity: 0;
+  transition:
+    opacity var(--transition),
+    color var(--transition);
+}
+
+.trip-item:hover .trip-item__delete,
+.trip-item__delete:focus-visible {
+  opacity: 1;
+}
+
+.trip-item__delete:hover {
+  color: var(--danger-500);
 }
 
 /* ----- 계정 영역 ----- */

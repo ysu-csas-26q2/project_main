@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Modal, SegmentedControl, TextField } from '@/components/ui'
 import { MapCanvas } from '@/components/map/MapCanvas'
-import { useTrip } from '@/context/TripContext'
+import { useActiveTrip } from '@/context/TripContext'
 import { useToast } from '@/context/ToastContext'
 import { sanitizeFileName } from '@/lib/format'
 import { placesForFilter } from '@/lib/route'
@@ -25,11 +25,11 @@ const FORMAT_OPTIONS: { value: ImageFormat; label: string }[] = [
 
 /** 여행 일정을 이미지로 저장 */
 export function SaveImageModal({ open, onClose }: SaveImageModalProps) {
-  const { trip, selectedDay } = useTrip()
+  const { trip, selectedDay } = useActiveTrip()
   const { showToast } = useToast()
   const course = trip.courses.find((c) => c.id === trip.courseId) ?? trip.courses[0]
 
-  const [fileName, setFileName] = useState('부모님과_부산여행_전체일정')
+  const [fileName, setFileName] = useState(() => `${trip.destination}여행_전체일정`)
   const [scope, setScope] = useState<SaveScope>('all')
   const [format, setFormat] = useState<ImageFormat>('PNG')
 
@@ -67,14 +67,16 @@ export function SaveImageModal({ open, onClose }: SaveImageModalProps) {
           <MapCanvas
             compact
             controls={false}
-            regionLabel="부산"
+            regionLabel={trip.destination}
             places={previewPlaces.length > 0 ? previewPlaces : trip.places}
           />
         </div>
         <div className="save-preview__text">
-          <span className="save-preview__badge">
-            {course.badge} · {course.name}
-          </span>
+          {course && (
+            <span className="save-preview__badge">
+              {course.badge} · {course.name}
+            </span>
+          )}
           <strong className="save-preview__title">{trip.title}</strong>
           <span className="save-preview__dates">
             {trip.startDate} ~ {trip.endDate} · {trip.nights}박 {trip.nights + 1}일

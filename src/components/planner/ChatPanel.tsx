@@ -10,9 +10,16 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   const { trip, selectCourse } = useTrip()
   const isUser = message.role === 'user'
 
+  /* 열려 있는 여행이 없으면 코스 카드는 보여줄 수 없다 */
+  const courses = trip
+    ? trip.courses.filter((c) => message.courseIds?.includes(c.id))
+    : []
+
   return (
     <div className={`chat-msg ${isUser ? 'chat-msg--user' : 'chat-msg--ai'}`}>
-      <div className={`chat-bubble ${message.pending ? 'is-pending' : ''}`}>
+      <div
+        className={`chat-bubble ${message.pending ? 'is-pending' : ''} ${message.error ? 'is-error' : ''}`}
+      >
         {message.text}
         {message.pending && (
           <span className="chat-typing" aria-hidden="true">
@@ -23,11 +30,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         )}
       </div>
 
-      {message.courseIds && (
+      {trip && courses.length > 0 && (
         <div className="chat-msg__extra">
           <CourseCards
             compact
-            courses={trip.courses.filter((c) => message.courseIds?.includes(c.id))}
+            courses={courses}
             selectedId={trip.courseId}
             onSelect={selectCourse}
           />

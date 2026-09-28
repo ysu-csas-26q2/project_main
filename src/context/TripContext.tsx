@@ -8,14 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import {
-  bookmarkedTrips as seedBookmarks,
-  busanTrip,
-  initialInvitees,
-  initialMessages,
-  recentTrips as seedRecents,
-} from '@/data/trips'
-import { generateReply, nextId } from '@/lib/aiPlanner'
+import { initialInvitees } from '@/data/trips'
+import { useAuth } from './AuthContext'
+import { useToast } from './ToastContext'
+import { aiApi } from '@/lib/aiApi'
+import { isApiError } from '@/lib/api'
+import { nextId } from '@/lib/id'
+import { tripsApi } from '@/lib/tripsApi'
 import type { ChatMessage, Invitee, Trip, TripSummary } from '@/types'
 
 /** 우측 패널의 탭 (타임라인 / 지도 / 동선) */
@@ -24,13 +23,23 @@ export type PlannerView = 'timeline' | 'map' | 'route'
 /** 지도 뷰의 Day 필터 — 'all' 이면 전체 동선 */
 export type DayFilter = 'all' | number
 
+/** 아직 서버에 만들어지지 않은 새 대화의 activeTripId */
+export const NEW_TRIP_ID = 'new'
+
 interface TripContextValue {
-  trip: Trip
+  /** 현재 열려 있는 여행. 아직 일정이 없으면 null */
+  trip: Trip | null
+  /** 사이드바 · 최근 검색 (북마크되지 않은 여행) */
   recents: TripSummary[]
+  /** 사이드바 · 북마크 여행 */
   bookmarks: TripSummary[]
   activeTripId: string
   messages: ChatMessage[]
   isReplying: boolean
+  /** 목록을 처음 불러오는 중 */
+  isLoadingList: boolean
+  /** 사이드바에서 여행을 골라 불러오는 중 */
+  isLoadingTrip: boolean
   view: PlannerView
   selectedDay: number
   dayFilter: DayFilter
@@ -39,6 +48,7 @@ interface TripContextValue {
   selectTrip: (id: string) => void
   createTrip: () => void
   toggleBookmark: (id: string) => void
+  deleteTrip: (id: string) => Promise<void>
   sendMessage: (text: string) => void
   selectCourse: (courseId: string) => void
   setView: (view: PlannerView) => void
@@ -50,97 +60,228 @@ interface TripContextValue {
 
 const TripContext = createContext<TripContextValue | null>(null)
 
-/** AI 응답 지연 시간(ms). 실제 API 연결 시 제거. */
-const REPLY_DELAY = 700
+const errorText = (err: unknown, fallback: string) =>
+  isApiError(err) ? err.message : err instanceof Error ? err.message : fallback
 
 export function TripProvider({ children }: { children: ReactNode }) {
-  const [trip, setTrip] = useState<Trip>(busanTrip)
-  const [recents, setRecents] = useState<TripSummary[]>(seedRecents)
-  const [bookmarks, setBookmarks] = useState<TripSummary[]>(seedBookmarks)
-  const [activeTripId, setActiveTripId] = useState(busanTrip.id)
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
+  const { token } = useAuth()
+  const { showToast } = useToast()
+
+  const [trip, setTrip] = useState<Trip | null>(null)
+  const [summaries, setSummaries] = useState<TripSummary[]>([])
+  const [activeTripId, setActiveTripId] = useState(NEW_TRIP_ID)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isReplying, setIsReplying] = useState(false)
+  const [isLoadingList, setIsLoadingList] = useState(false)
+  const [isLoadingTrip, setIsLoadingTrip] = useState(false)
   const [view, setView] = useState<PlannerView>('timeline')
   const [selectedDay, setSelectedDay] = useState(1)
   const [dayFilter, setDayFilter] = useState<DayFilter>('all')
   const [invitees, setInvitees] = useState<Invitee[]>(initialInvitees)
 
-  /** AI 응답을 만들 때 참조할 최신 여행 스냅샷 */
+  /** 콜백 재생성을 줄이기 위해 최신 값을 ref 로 읽는다 */
   const tripRef = useRef(trip)
+  const activeTripIdRef = useRef(activeTripId)
   useEffect(() => {
     tripRef.current = trip
   }, [trip])
+  useEffect(() => {
+    activeTripIdRef.current = activeTripId
+  }, [activeTripId])
 
-  const selectTrip = useCallback((id: string) => {
-    setActiveTripId(id)
-    setSelectedDay(1)
-    setDayFilter('all')
-  }, [])
-
-  const createTrip = useCallback(() => {
-    setActiveTripId('new')
+  const resetPlanner = useCallback(() => {
+    setActiveTripId(NEW_TRIP_ID)
+    setTrip(null)
     setMessages([])
     setView('timeline')
     setSelectedDay(1)
     setDayFilter('all')
   }, [])
 
-  const toggleBookmark = useCallback((id: string) => {
-    const findIn = (list: TripSummary[]) => list.find((t) => t.id === id)
-    const fromBookmarks = findIn(bookmarks)
-
-    if (fromBookmarks) {
-      setBookmarks((prev) => prev.filter((t) => t.id !== id))
-      setRecents((prev) =>
-        prev.some((t) => t.id === id)
-          ? prev
-          : [{ ...fromBookmarks, bookmarked: false }, ...prev],
-      )
+  /* 로그인/로그아웃에 따라 목록을 불러오거나 모두 비운다 */
+  useEffect(() => {
+    if (!token) {
+      setSummaries([])
+      resetPlanner()
       return
     }
 
-    const fromRecents = findIn(recents)
-    if (fromRecents) {
-      setBookmarks((prev) => [
-        ...prev,
-        { ...fromRecents, bookmarked: true, meta: `${fromRecents.transport} · 저장됨` },
-      ])
+    let cancelled = false
+    setIsLoadingList(true)
+    tripsApi
+      .list(token)
+      .then(({ trips }) => {
+        if (!cancelled) setSummaries(trips)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) showToast(errorText(err, '여행 목록을 불러오지 못했어요.'), 'danger')
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingList(false)
+      })
+
+    return () => {
+      cancelled = true
     }
-  }, [bookmarks, recents])
+  }, [token, resetPlanner, showToast])
+
+  /** 목록에서 같은 id 를 갈아끼우거나 맨 앞에 추가 */
+  const upsertSummary = useCallback((summary: TripSummary) => {
+    setSummaries((prev) => [summary, ...prev.filter((t) => t.id !== summary.id)])
+  }, [])
+
+  const selectTrip = useCallback(
+    (id: string) => {
+      if (!token || id === activeTripIdRef.current) return
+
+      setActiveTripId(id)
+      setIsLoadingTrip(true)
+      setSelectedDay(1)
+      setDayFilter('all')
+
+      tripsApi
+        .get(token, id)
+        .then(({ trip: loadedTrip, messages: loadedMessages, summary }) => {
+          /* 불러오는 사이에 다른 여행으로 옮겼으면 무시 */
+          if (activeTripIdRef.current !== id) return
+          setTrip(loadedTrip)
+          setMessages(loadedMessages)
+          setView('timeline')
+          setSummaries((prev) => prev.map((t) => (t.id === id ? summary : t)))
+        })
+        .catch((err: unknown) => {
+          if (activeTripIdRef.current !== id) return
+          showToast(errorText(err, '여행을 불러오지 못했어요.'), 'danger')
+          if (isApiError(err) && err.status === 404) {
+            setSummaries((prev) => prev.filter((t) => t.id !== id))
+          }
+          resetPlanner()
+        })
+        .finally(() => {
+          if (activeTripIdRef.current === id) setIsLoadingTrip(false)
+        })
+    },
+    [token, resetPlanner, showToast],
+  )
+
+  const createTrip = useCallback(() => {
+    resetPlanner()
+  }, [resetPlanner])
+
+  const toggleBookmark = useCallback(
+    (id: string) => {
+      if (!token) return
+      const current = summaries.find((t) => t.id === id)
+      if (!current) return
+      const next = !current.bookmarked
+
+      /* 낙관적 갱신 후 서버 응답으로 확정 */
+      setSummaries((prev) => prev.map((t) => (t.id === id ? { ...t, bookmarked: next } : t)))
+      tripsApi
+        .setBookmarked(token, id, next)
+        .then(({ summary }) =>
+          setSummaries((prev) => prev.map((t) => (t.id === id ? summary : t))),
+        )
+        .catch((err: unknown) => {
+          setSummaries((prev) => prev.map((t) => (t.id === id ? current : t)))
+          showToast(errorText(err, '북마크를 저장하지 못했어요.'), 'danger')
+        })
+    },
+    [token, summaries, showToast],
+  )
+
+  const deleteTrip = useCallback(
+    async (id: string) => {
+      if (!token) return
+      await tripsApi.remove(token, id)
+      setSummaries((prev) => prev.filter((t) => t.id !== id))
+      if (activeTripIdRef.current === id) resetPlanner()
+    },
+    [token, resetPlanner],
+  )
 
   const sendMessage = useCallback(
     (text: string) => {
       const trimmed = text.trim()
       if (!trimmed || isReplying) return
 
-      const userMessage: ChatMessage = { id: nextId('user'), role: 'user', text: trimmed }
+      const tripId = activeTripIdRef.current === NEW_TRIP_ID ? null : activeTripIdRef.current
+
+      /* 서버가 id 를 붙여 돌려주기 전까지 임시 id 로 표시 */
+      const tempUser: ChatMessage = { id: nextId('user'), role: 'user', text: trimmed }
       const typing: ChatMessage = {
         id: nextId('typing'),
         role: 'ai',
-        text: '일정을 정리하고 있어요…',
+        text: tripRef.current ? '일정을 다시 정리하고 있어요…' : '여행 일정을 만들고 있어요…',
         pending: true,
       }
-      setMessages((prev) => [...prev, userMessage, typing])
+
+      setMessages((prev) => [...prev, tempUser, typing])
       setIsReplying(true)
 
-      window.setTimeout(() => {
-        /* 상태 업데이터는 순수해야 하므로(StrictMode 이중 호출) ref 로 최신 여행을 읽는다 */
-        const reply = generateReply(trimmed, tripRef.current)
-        setMessages((prev) => [...prev.filter((m) => m.id !== typing.id), reply.message])
-        if (reply.apply) setTrip((prev) => reply.apply!(prev))
+      const finish = (userMessage: ChatMessage, aiMessage: ChatMessage) =>
+        setMessages((prev) =>
+          prev
+            .filter((m) => m.id !== typing.id)
+            .map((m) => (m.id === tempUser.id ? userMessage : m))
+            .concat(aiMessage),
+        )
+
+      if (!token) {
+        finish(tempUser, {
+          id: nextId('ai'),
+          role: 'ai',
+          text: '로그인이 필요해요. 다시 로그인한 뒤 이용해 주세요.',
+          error: true,
+        })
         setIsReplying(false)
-      }, REPLY_DELAY)
+        return
+      }
+
+      aiApi
+        .chat(token, { tripId, text: trimmed })
+        .then(({ tripId: savedTripId, userMessage, message, trip: nextTrip, summary }) => {
+          /* 응답 도착 전에 다른 여행으로 옮겼으면 목록만 갱신 */
+          const stillHere =
+            activeTripIdRef.current === savedTripId ||
+            (tripId === null && activeTripIdRef.current === NEW_TRIP_ID)
+
+          upsertSummary(summary)
+          if (!stillHere) return
+
+          setActiveTripId(savedTripId)
+          finish(userMessage, message)
+
+          if (nextTrip) {
+            setTrip(nextTrip)
+            setSelectedDay(1)
+            setDayFilter('all')
+          }
+        })
+        .catch((err: unknown) => {
+          finish(tempUser, {
+            id: nextId('ai'),
+            role: 'ai',
+            text: errorText(err, 'AI 응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.'),
+            error: true,
+          })
+        })
+        .finally(() => setIsReplying(false))
     },
-    [isReplying],
+    [isReplying, token, upsertSummary],
   )
 
-  const selectCourse = useCallback((courseId: string) => {
-    setTrip((prev) => {
-      const course = prev.courses.find((c) => c.id === courseId)
-      if (!course || prev.courseId === courseId) return prev
-      return { ...prev, courseId, title: course.tagline }
-    })
-  }, [])
+  /** 코스 카드 선택 — 선택한 코스 기준으로 AI 에게 일정을 다시 짜 달라고 요청한다. */
+  const selectCourse = useCallback(
+    (courseId: string) => {
+      const current = tripRef.current
+      if (!current || current.courseId === courseId) return
+      const course = current.courses.find((c) => c.id === courseId)
+      if (!course) return
+      sendMessage(`${course.badge} 코스(${course.name})로 일정을 짜 줘.`)
+    },
+    [sendMessage],
+  )
 
   const inviteByEmail = useCallback<TripContextValue['inviteByEmail']>(
     (email) => {
@@ -167,6 +308,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const recents = useMemo(() => summaries.filter((t) => !t.bookmarked), [summaries])
+  const bookmarks = useMemo(() => summaries.filter((t) => t.bookmarked), [summaries])
+
   const value = useMemo<TripContextValue>(
     () => ({
       trip,
@@ -175,6 +319,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
       activeTripId,
       messages,
       isReplying,
+      isLoadingList,
+      isLoadingTrip,
       view,
       selectedDay,
       dayFilter,
@@ -182,6 +328,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
       selectTrip,
       createTrip,
       toggleBookmark,
+      deleteTrip,
       sendMessage,
       selectCourse,
       setView,
@@ -197,6 +344,8 @@ export function TripProvider({ children }: { children: ReactNode }) {
       activeTripId,
       messages,
       isReplying,
+      isLoadingList,
+      isLoadingTrip,
       view,
       selectedDay,
       dayFilter,
@@ -204,6 +353,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
       selectTrip,
       createTrip,
       toggleBookmark,
+      deleteTrip,
       sendMessage,
       selectCourse,
       inviteByEmail,
@@ -218,4 +368,16 @@ export function useTrip() {
   const ctx = useContext(TripContext)
   if (!ctx) throw new Error('useTrip 는 TripProvider 안에서만 사용할 수 있어요.')
   return ctx
+}
+
+/**
+ * 열려 있는 여행이 반드시 존재하는 화면(타임라인/지도/동선 등)에서 사용.
+ * 상위(PlannerPage)에서 trip 이 null 인 경우를 먼저 걸러내야 한다.
+ */
+export function useActiveTrip() {
+  const ctx = useTrip()
+  if (!ctx.trip) {
+    throw new Error('useActiveTrip 는 열려 있는 여행이 있을 때만 사용할 수 있어요.')
+  }
+  return { ...ctx, trip: ctx.trip }
 }

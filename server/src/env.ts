@@ -25,4 +25,11 @@ export const env = {
     secret: required('JWT_SECRET'),
     expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   },
+  ai: {
+    /** 비어 있으면 서버는 기동되지만 /api/ai/* 는 503 을 돌려준다. */
+    apiKey: process.env.ANTHROPIC_API_KEY ?? '',
+    model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5',
+    /** 일정 JSON 이 크기 때문에 여유 있게 잡는다. */
+    maxOutputTokens: Number(process.env.ANTHROPIC_MAX_TOKENS ?? 16000),
+  },
 }
