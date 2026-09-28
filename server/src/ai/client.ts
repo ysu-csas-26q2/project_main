@@ -8,7 +8,12 @@ export function getClient(): Anthropic {
   if (!env.ai.apiKey) {
     throw new HttpError(503, 'AI_UNAVAILABLE', 'AI 기능이 아직 설정되지 않았어요. 관리자에게 문의해 주세요.')
   }
-  client ??= new Anthropic({ apiKey: env.ai.apiKey })
+  client ??= new Anthropic({
+    apiKey: env.ai.apiKey,
+    timeout: env.ai.timeoutMs,
+    /* 기본값(2회)이면 일정 생성 요청이 몇 분까지 늘어질 수 있다. 재시도는 1회만. */
+    maxRetries: 1,
+  })
   return client
 }
 
@@ -26,6 +31,14 @@ export function describeApiError(err: APIError): { status: number | undefined; m
 export function toHttpError(err: APIError): HttpError {
   const { status, message } = describeApiError(err)
   console.error(`[ai] Anthropic API error ${status ?? '?'} (model=${env.ai.model}): ${message}`)
+
+  if (err instanceof Anthropic.APIConnectionTimeoutError) {
+    return new HttpError(
+      504,
+      'AI_TIMEOUT',
+      `AI 응답이 ${Math.round(env.ai.timeoutMs / 1000)}초 안에 오지 않았어요. 일정 기간을 줄이거나 잠시 후 다시 시도해 주세요.`,
+    )
+  }
 
   switch (status) {
     case 401:

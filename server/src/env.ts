@@ -31,5 +31,7 @@ export const env = {
     model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5',
     /** 일정 JSON 이 크기 때문에 여유 있게 잡는다. */
     maxOutputTokens: Number(process.env.ANTHROPIC_MAX_TOKENS ?? 16000),
+    /** Claude 호출 1회 상한(ms). 앞단 Nginx proxy_read_timeout 보다 짧게 둔다. */
+    timeoutMs: Number(process.env.ANTHROPIC_TIMEOUT_MS ?? 150_000),
   },
 }
