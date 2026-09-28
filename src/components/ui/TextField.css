@@ -43,6 +43,13 @@
   color: var(--text-strong);
 }
 
+/* 포커스 하이라이트는 .field__control:focus-within 하나로만 표시.
+   전역 :focus-visible outline 이 input 에 겹쳐 이중으로 보이지 않도록 제거 */
+.field__input:focus,
+.field__input:focus-visible {
+  outline: none;
+}
+
 .field__input::placeholder {
   color: var(--text-faint);
 }

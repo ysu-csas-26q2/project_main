@@ -99,52 +99,6 @@
   font-size: var(--fs-sm);
 }
 
-.auth__link {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-}
-
-.auth__link:hover {
-  color: var(--accent);
-}
-
-/* ----- 구분선 ----- */
-.auth__divider {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  color: var(--text-faint);
-  font-size: var(--fs-xs);
-}
-
-.auth__divider::before,
-.auth__divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.auth__google {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-2);
-  width: 100%;
-  padding: 11px var(--sp-4);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-strong);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  transition: background var(--transition);
-}
-
-.auth__google:hover {
-  background: var(--bg-surface-2);
-}
-
 .auth__footer {
   padding: var(--sp-4) var(--sp-5);
   border-top: 1px solid var(--border);

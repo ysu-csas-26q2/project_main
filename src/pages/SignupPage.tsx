@@ -128,16 +128,6 @@ export function SignupPage() {
           {submitting ? '가입 중…' : '회원가입'}
         </Button>
       </form>
-
-      <div className="auth__divider">또는</div>
-
-      <button
-        type="button"
-        className="auth__google"
-        onClick={() => showToast('Google 로그인은 아직 준비 중이에요.', 'default')}
-      >
-        <span aria-hidden="true">G</span> Google로 계속하기
-      </button>
     </AuthLayout>
   )
 }

@@ -104,29 +104,12 @@ export function LoginPage() {
             disabled={submitting}
             onChange={(e) => setRemember(e.target.checked)}
           />
-          <button
-            type="button"
-            className="auth__link"
-            onClick={() => showToast('비밀번호 재설정 메일을 보냈어요.', 'success')}
-          >
-            비밀번호 찾기
-          </button>
         </div>
 
         <Button type="submit" size="lg" fullWidth disabled={submitting} aria-busy={submitting}>
           {submitting ? '로그인 중…' : '로그인'}
         </Button>
       </form>
-
-      <div className="auth__divider">또는</div>
-
-      <button
-        type="button"
-        className="auth__google"
-        onClick={() => showToast('Google 로그인은 아직 준비 중이에요.', 'default')}
-      >
-        <span aria-hidden="true">G</span> Google로 계속하기
-      </button>
     </AuthLayout>
   )
 }
