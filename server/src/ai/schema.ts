@@ -2,10 +2,14 @@
  * Claude 구조화 출력(output_config.format = json_schema)용 스키마.
  *
  * 프론트 `src/types/index.ts` 의 Trip 과 1:1 로 맞추되, 서버가 채우는 값(각종 id)은
- * 모델에게 요구하지 않는다. 구조화 출력 제약:
- *  - 모든 object 에 additionalProperties: false
- *  - minimum/maximum, minLength 같은 수치 제약은 사용 불가 → description 으로 안내
- *  - 선택 필드는 anyOf(null) 로 표현하고 required 에 포함
+ * 모델에게 요구하지 않는다.
+ *
+ * 구조화 출력은 스키마를 문법(grammar)으로 컴파일하는데, 스키마가 크면
+ * "The compiled grammar is too large" 로 거부된다. 그래서 문법을 키우는 요소를 피한다:
+ *  - enum (특히 한글 값) 대신 string + description
+ *  - anyOf(null) 대신 "없으면 빈 문자열 / 0" 관례
+ *  - 모든 object 는 additionalProperties: false, 모든 property 는 required (제약 사항)
+ * 값 검증·정규화는 convert.ts 에서 서버가 수행한다.
  */
 
 export const TRANSPORT_MODES = [
@@ -44,19 +48,22 @@ export interface AiCourse {
 
 export interface AiActivity {
   time: string
-  kind: ActivityKind
+  kind: string
   label: string
   title: string
-  description: string | null
-  transport: TransportMode | null
-  durationMin: number | null
+  /** 없으면 '' */
+  description: string
+  /** 없으면 '' */
+  transport: string
+  /** 없으면 0 */
+  durationMin: number
 }
 
 export interface AiRouteLeg {
   time: string
   from: string
   to: string
-  transport: TransportMode
+  transport: string
   durationMin: number
 }
 
@@ -74,7 +81,8 @@ export interface AiPlace {
   x: number
   y: number
   day: number
-  legIcon: string | null
+  /** 없으면 '' */
+  legIcon: string
 }
 
 export interface AiBudgetLine {
@@ -121,10 +129,13 @@ export interface AiTrip {
 
 export interface AiStructuredReply {
   reply: string
-  hint: string | null
-  confirmation: string | null
-  /** 'none' 이면 trip 은 null, 'replace' 면 trip 전체를 새 값으로 교체 */
+  /** 없으면 '' */
+  hint: string
+  /** 없으면 '' */
+  confirmation: string
+  /** 'none' 이면 trip 은 무시, 'replace' 면 trip 전체를 새 값으로 교체 */
   tripAction: 'none' | 'replace'
+  /** tripAction 이 'none' 이면 null */
   trip: AiTrip | null
 }
 
@@ -133,7 +144,6 @@ export interface AiStructuredReply {
 const str = (description?: string) => ({ type: 'string', ...(description ? { description } : {}) })
 const num = (description?: string) => ({ type: 'number', ...(description ? { description } : {}) })
 const int = (description?: string) => ({ type: 'integer', ...(description ? { description } : {}) })
-const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: 'null' }] })
 const obj = (properties: Record<string, unknown>) => ({
   type: 'object',
   properties,
@@ -146,6 +156,8 @@ const arr = (items: Record<string, unknown>, description?: string) => ({
   ...(description ? { description } : {}),
 })
 
+const TRANSPORT_DESC = `이동 수단. 다음 중 하나: ${TRANSPORT_MODES.join(', ')}`
+
 const courseSchema = obj({
   badge: str("코스 라벨. 'A', 'B', 'C' 순서로 한 글자 대문자"),
   name: str("코스 이름. 예: '힐링 & 여유'"),
@@ -156,19 +168,19 @@ const courseSchema = obj({
 
 const activitySchema = obj({
   time: str("'09:00' 형식 24시간 표기"),
-  kind: { type: 'string', enum: [...ACTIVITY_KINDS] },
+  kind: str(`활동 종류. 다음 중 하나: ${ACTIVITY_KINDS.join(', ')}`),
   label: str("타임라인 소제목. 예: '점심', '도착 · 오전', 'KTX 이동'"),
   title: str('활동 제목'),
-  description: nullable(str('한 줄 설명. 없으면 null')),
-  transport: nullable({ type: 'string', enum: [...TRANSPORT_MODES] }),
-  durationMin: nullable(int('이동/활동 소요 시간(분). 없으면 null')),
+  description: str("한 줄 설명. 없으면 빈 문자열 ''"),
+  transport: str(`${TRANSPORT_DESC}. 이동(move)이 아니면 빈 문자열 ''`),
+  durationMin: int('이동/활동 소요 시간(분). 없으면 0'),
 })
 
 const routeLegSchema = obj({
   time: str("출발 시각 '09:30'"),
   from: str('출발 장소'),
   to: str('도착 장소'),
-  transport: { type: 'string', enum: [...TRANSPORT_MODES] },
+  transport: str(TRANSPORT_DESC),
   durationMin: int('이동 시간(분)'),
 })
 
@@ -186,7 +198,7 @@ const placeSchema = obj({
   x: num('지도 가로 위치. 0~100 사이 비율. 실제 지리적 상대 위치를 대략 반영'),
   y: num('지도 세로 위치. 0~100 사이 비율. 위(북)가 0'),
   day: int('방문 일차'),
-  legIcon: nullable(str("다음 장소로 이동하는 수단 이모지. 예: '🚌', '🚕', '🚶‍♀️'. 마지막 장소는 null")),
+  legIcon: str("다음 장소로 이동하는 수단 이모지. 예: '🚌', '🚕', '🚶‍♀️'. 마지막 장소는 빈 문자열 ''"),
 })
 
 const budgetLineSchema = obj({
@@ -233,12 +245,9 @@ const tripSchema = obj({
 
 export const structuredReplySchema = obj({
   reply: str('사용자에게 보여줄 답변. 한국어, 존댓말, 2~3문장 이내'),
-  hint: nullable(str('💡 로 표시할 다음 행동 힌트. 없으면 null')),
-  confirmation: nullable(str("일정을 바꿨을 때 '2일차 점심 자갈치시장 수정 완료' 같은 확인 문구. 없으면 null")),
-  tripAction: {
-    type: 'string',
-    enum: ['none', 'replace'],
-    description: "일정을 새로 만들거나 수정했으면 'replace', 단순 대화/질문 응답이면 'none'",
-  },
-  trip: nullable(tripSchema),
+  hint: str("💡 로 표시할 다음 행동 힌트. 없으면 빈 문자열 ''"),
+  confirmation: str("일정을 바꿨을 때 '2일차 점심 자갈치시장 수정 완료' 같은 확인 문구. 없으면 빈 문자열 ''"),
+  tripAction: str("일정을 새로 만들거나 수정했으면 'replace', 단순 대화/질문 응답이면 'none'"),
+  /* 유일한 분기: 일정이 없을 때 거대한 trip 객체를 억지로 채우지 않도록 null 허용 */
+  trip: { anyOf: [tripSchema, { type: 'null' }] },
 })

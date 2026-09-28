@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AiTrip } from './schema.js'
+import { ACTIVITY_KINDS, TRANSPORT_MODES, type AiTrip } from './schema.js'
 
 /**
  * 프론트 `src/types/index.ts` 의 Trip 과 동일한 형태.
@@ -66,6 +66,49 @@ const courseIdOf = (badge: string) => `course-${badge.trim().toLowerCase()}`
 const clamp = (value: number, min: number, max: number) =>
   Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : (min + max) / 2
 
+/** 스키마가 enum 을 강제하지 않으므로 서버에서 정규화한다 */
+const TRANSPORT_SET = new Set<string>(TRANSPORT_MODES)
+const KIND_SET = new Set<string>(ACTIVITY_KINDS)
+
+/** '' / 공백 → undefined */
+const optionalText = (value: string | null | undefined) => {
+  const t = value?.trim()
+  return t ? t : undefined
+}
+
+/** 0 이하·NaN → undefined */
+const optionalMinutes = (value: number | null | undefined) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined
+
+/** 목록에 없는 이동 수단은 가장 가까운 것으로 보정 */
+function normalizeTransport(value: string | null | undefined): string | undefined {
+  const t = value?.trim()
+  if (!t) return undefined
+  if (TRANSPORT_SET.has(t)) return t
+  const lower = t.toLowerCase()
+  if (/ktx|srt|고속열차/.test(lower)) return 'KTX'
+  if (/itx|새마을|무궁화|열차|train/.test(lower)) return '기차'
+  if (/고속|시외/.test(lower)) return '고속버스'
+  if (/지하철|전철|metro|subway/.test(lower)) return '지하철'
+  if (/버스|bus/.test(lower)) return '버스'
+  if (/항공|비행|flight|air/.test(lower)) return '항공'
+  if (/택시|taxi|렌트|렌터|자동차|자가용|car/.test(lower)) return '택시'
+  if (/도보|걷|walk/.test(lower)) return '도보'
+  return '버스'
+}
+
+function normalizeKind(value: string, transport: string | undefined): string {
+  const k = value.trim().toLowerCase()
+  if (KIND_SET.has(k)) return k
+  if (transport) return 'move'
+  if (/lunch|점심/.test(k)) return 'lunch'
+  if (/dinner|저녁/.test(k)) return 'dinner'
+  if (/walk|산책/.test(k)) return 'walk'
+  if (/stay|숙소|체크인/.test(k)) return 'stay'
+  if (/arriv|도착/.test(k)) return 'arrive'
+  return 'activity'
+}
+
 /** 모델 출력(AiTrip) → 프론트가 그대로 쓰는 Trip. 각종 id 를 부여하고 null 을 undefined 로 바꾼다. */
 export function toClientTrip(ai: AiTrip, previousId?: string): ClientTrip {
   const courses = ai.courses.map((c) => ({
@@ -84,23 +127,26 @@ export function toClientTrip(ai: AiTrip, previousId?: string): ClientTrip {
     day: d.day,
     date: d.date,
     distanceKm: Math.round(d.distanceKm * 10) / 10,
-    activities: d.activities.map((a, i) => ({
-      id: `d${d.day}-a${i + 1}`,
-      time: a.time,
-      kind: a.kind,
-      label: a.label,
-      title: a.title,
-      description: a.description ?? undefined,
-      transport: a.transport ?? undefined,
-      durationMin: a.durationMin ?? undefined,
-    })),
+    activities: d.activities.map((a, i) => {
+      const transport = normalizeTransport(a.transport)
+      return {
+        id: `d${d.day}-a${i + 1}`,
+        time: a.time,
+        kind: normalizeKind(a.kind, transport),
+        label: a.label,
+        title: a.title,
+        description: optionalText(a.description),
+        transport,
+        durationMin: optionalMinutes(a.durationMin),
+      }
+    }),
     route: d.route.map((r, i) => ({
       id: `d${d.day}-r${i + 1}`,
       time: r.time,
       from: r.from,
       to: r.to,
-      transport: r.transport,
-      durationMin: Math.round(r.durationMin),
+      transport: normalizeTransport(r.transport) ?? '버스',
+      durationMin: optionalMinutes(r.durationMin) ?? 0,
     })),
   }))
 
@@ -113,7 +159,7 @@ export function toClientTrip(ai: AiTrip, previousId?: string): ClientTrip {
       x: clamp(p.x, 4, 96),
       y: clamp(p.y, 4, 96),
       day: p.day,
-      legIcon: p.legIcon ?? undefined,
+      legIcon: optionalText(p.legIcon),
     }))
 
   /* 합계는 모델이 계산한 값을 믿지 않고 서버에서 다시 계산한다. */
@@ -167,18 +213,18 @@ export function toAiTrip(trip: ClientTrip): AiTrip {
       distanceKm: d.distanceKm,
       activities: d.activities.map((a) => ({
         time: a.time,
-        kind: a.kind as AiTrip['days'][number]['activities'][number]['kind'],
+        kind: a.kind,
         label: a.label,
         title: a.title,
-        description: a.description ?? null,
-        transport: (a.transport ?? null) as AiTrip['days'][number]['activities'][number]['transport'],
-        durationMin: a.durationMin ?? null,
+        description: a.description ?? '',
+        transport: a.transport ?? '',
+        durationMin: a.durationMin ?? 0,
       })),
       route: d.route.map((r) => ({
         time: r.time,
         from: r.from,
         to: r.to,
-        transport: r.transport as AiTrip['days'][number]['route'][number]['transport'],
+        transport: r.transport,
         durationMin: r.durationMin,
       })),
     })),
@@ -188,7 +234,7 @@ export function toAiTrip(trip: ClientTrip): AiTrip {
       x: p.x,
       y: p.y,
       day: p.day,
-      legIcon: p.legIcon ?? null,
+      legIcon: p.legIcon ?? '',
     })),
     budget: trip.budget.map(({ icon, label, amount }) => ({ icon, label, amount })),
     checklist: trip.checklist.map(({ icon, category, text }) => ({ icon, category, text })),

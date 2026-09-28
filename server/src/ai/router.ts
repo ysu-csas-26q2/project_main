@@ -84,10 +84,12 @@ function parseStructuredReply(text: string): AiStructuredReply {
     throw new HttpError(502, 'AI_BAD_RESPONSE', 'AI 가 일정을 완성하지 못했어요. 다시 시도해 주세요.')
   }
 
+  const optionalText = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+
   return {
     reply: r.reply,
-    hint: r.hint ?? null,
-    confirmation: r.confirmation ?? null,
+    hint: optionalText(r.hint),
+    confirmation: optionalText(r.confirmation),
     tripAction: r.tripAction,
     trip: r.tripAction === 'replace' ? r.trip! : null,
   }
@@ -116,18 +118,26 @@ function toAnthropicMessages(
 }
 
 /**
- * 구조화 출력(output_config)을 모델/계정이 지원하지 않아 400 이 난 경우인지.
+ * 구조화 출력(output_config)을 쓸 수 없어 400 이 난 경우인지.
+ *  - 모델/계정이 기능을 지원하지 않음
+ *  - 스키마가 커서 문법 컴파일이 거부됨 ("The compiled grammar is too large")
  * 이때는 프롬프트로 JSON 형식을 지시하는 폴백으로 다시 시도한다.
  */
 function isStructuredOutputRejected(err: unknown): boolean {
   if (!(err instanceof Anthropic.APIError) || err.status !== 400) return false
   const text = JSON.stringify(err.error ?? err.message).toLowerCase()
-  return /output_config|output_format|json_schema|structured/.test(text)
+  return /output_config|output_format|json_schema|structured|grammar|strict tool/.test(text)
 }
+
+/**
+ * 한 번 거부되면 같은 프로세스에서는 바로 폴백을 쓴다 (매 요청마다 실패 호출을 반복하지 않도록).
+ * 환경 변수 ANTHROPIC_STRUCTURED_OUTPUT=off 로 처음부터 끌 수도 있다.
+ */
+let structuredOutputEnabled = process.env.ANTHROPIC_STRUCTURED_OUTPUT !== 'off'
 
 /** 구조화 출력을 못 쓸 때 시스템 프롬프트에 덧붙이는 JSON 지시 */
 const jsonFallbackInstruction = () =>
-  `\n\n## 출력 형식 (중요)\n다른 설명 없이 아래 JSON Schema 를 만족하는 JSON 객체 하나만 출력하세요. 코드펜스(\`\`\`)도 쓰지 마세요.\n${JSON.stringify(structuredReplySchema)}`
+  `\n\n## 출력 형식 (중요)\n다른 설명 없이 아래 JSON Schema 를 만족하는 JSON 객체 하나만 출력하세요. 코드펜스(\`\`\`)도 쓰지 마세요. 값이 없는 문자열 필드는 빈 문자열 "", 없는 숫자 필드는 0, tripAction 이 "none" 이면 trip 은 null 로 둡니다.\n${JSON.stringify(structuredReplySchema)}`
 
 async function askClaude(
   anthropic: Anthropic,
@@ -137,27 +147,38 @@ async function askClaude(
   const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date())
   const messages = toAnthropicMessages(history)
 
+  const createWithFallback = () =>
+    anthropic.messages.create({
+      model: env.ai.model,
+      max_tokens: env.ai.maxOutputTokens,
+      system: system + jsonFallbackInstruction(),
+      messages,
+    })
+
   let response: Anthropic.Message
   try {
-    try {
-      response = await anthropic.messages.create({
-        model: env.ai.model,
-        max_tokens: env.ai.maxOutputTokens,
-        system,
-        messages,
-        output_config: {
-          format: { type: 'json_schema', schema: structuredReplySchema },
-        },
-      })
-    } catch (err) {
-      if (!isStructuredOutputRejected(err)) throw err
-      console.warn('[ai] 구조화 출력이 거부되어 프롬프트 JSON 폴백으로 재시도합니다.')
-      response = await anthropic.messages.create({
-        model: env.ai.model,
-        max_tokens: env.ai.maxOutputTokens,
-        system: system + jsonFallbackInstruction(),
-        messages,
-      })
+    if (!structuredOutputEnabled) {
+      response = await createWithFallback()
+    } else {
+      try {
+        response = await anthropic.messages.create({
+          model: env.ai.model,
+          max_tokens: env.ai.maxOutputTokens,
+          system,
+          messages,
+          output_config: {
+            format: { type: 'json_schema', schema: structuredReplySchema },
+          },
+        })
+      } catch (err) {
+        if (!isStructuredOutputRejected(err)) throw err
+        structuredOutputEnabled = false
+        console.warn(
+          '[ai] 구조화 출력이 거부되어 프롬프트 JSON 방식으로 전환합니다:',
+          err instanceof Anthropic.APIError ? err.message : err,
+        )
+        response = await createWithFallback()
+      }
     }
   } catch (err) {
     if (err instanceof Anthropic.APIError) throw toHttpError(err)
@@ -224,8 +245,8 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
     const message = await insertMessage(row.id, {
       role: 'ai',
       text: structured.reply,
-      hint: structured.hint ?? undefined,
-      confirmation: structured.confirmation ?? undefined,
+      hint: structured.hint || undefined,
+      confirmation: structured.confirmation || undefined,
       /* 새 일정이 만들어졌을 때만 코스 카드를 채팅에 붙인다 */
       courseIds: isNewPlan && trip ? trip.courses.map((c) => c.id) : undefined,
     })
