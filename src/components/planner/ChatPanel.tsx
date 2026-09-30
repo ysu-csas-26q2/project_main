@@ -65,6 +65,7 @@ export interface ChatPanelProps {
 export function ChatPanel({ variant = 'default' }: ChatPanelProps) {
   const { messages, sendMessage, isReplying } = useTrip()
   const [draft, setDraft] = useState('')
+  const [isComposing, setIsComposing] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -123,8 +124,10 @@ export function ChatPanel({ variant = 'default' }: ChatPanelProps) {
               : '여행을 수정하거나 새로 요청해 보세요...'
           }
           onChange={(e) => setDraft(e.target.value)}
+          onCompositionStart={() => setIsComposing(true)}
+          onCompositionEnd={() => setIsComposing(false)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !isComposing) {
               e.preventDefault()
               submit()
             }
