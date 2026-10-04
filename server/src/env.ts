@@ -34,4 +34,13 @@ export const env = {
     /** Claude 호출 1회 상한(ms). 앞단 Nginx proxy_read_timeout 보다 짧게 둔다. */
     timeoutMs: Number(process.env.ANTHROPIC_TIMEOUT_MS ?? 150_000),
   },
+  maps: {
+    /**
+     * 서버용 Google Maps Platform 키 (Places API (New) · Geocoding API).
+     * 비어 있으면 Geocoding 보정을 건너뛰고 AI 가 추정한 좌표를 그대로 쓴다.
+     */
+    apiKey: process.env.GOOGLE_MAPS_API_KEY ?? '',
+    /** 장소 1건 보정 요청 상한(ms) */
+    timeoutMs: Number(process.env.GOOGLE_MAPS_TIMEOUT_MS ?? 5_000),
+  },
 }

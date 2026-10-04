@@ -1,0 +1,79 @@
+.place-search {
+  position: relative;
+  width: 100%;
+}
+
+.place-search__list {
+  position: absolute;
+  top: 100%; /* 목록이 열려 있는 동안은 hint 를 숨겨 입력칸 바로 아래에 붙는다 */
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 4px;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-lg);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.place-search__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+}
+
+.place-search__option.is-active {
+  background: var(--bg-hover);
+}
+
+.place-search__main {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.place-search__secondary {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.place-search__empty {
+  padding: 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.place-search__attribution {
+  padding: 6px 10px 2px;
+  font-size: 10px;
+  color: var(--text-faint);
+  text-align: right;
+}
+
+.place-search__check {
+  color: var(--success-500);
+  font-weight: 700;
+}
+
+.place-search__spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: place-search-spin 0.8s linear infinite;
+}
+
+@keyframes place-search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

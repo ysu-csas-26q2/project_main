@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, ChipGroup, SettingRow, TextField } from '@/components/ui'
+import { Button, ChipGroup, SettingRow } from '@/components/ui'
+import { PlaceSearchField } from '@/components/map/PlaceSearchField'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { useSettingsDraft } from '@/hooks/useSettingsDraft'
 import type { TransportMode } from '@/types'
@@ -44,7 +45,9 @@ export function DeparturePage() {
               </Button>
             ) : (
               <>
-                <span className="setting-value">{draft.origin}</span>
+                <span className="setting-value" title={draft.originLocation?.address}>
+                  {draft.origin}
+                </span>
                 <Button size="sm" variant="outline" onClick={() => setEditingOrigin(true)}>
                   변경
                 </Button>
@@ -57,13 +60,16 @@ export function DeparturePage() {
           <SettingRow
             stacked
             label="출발지 입력"
-            description="도시와 역·터미널 이름을 함께 적어 주세요."
+            description="역·터미널·공항 이름이나 주소를 입력하고 제안 목록에서 골라 주세요."
             control={
-              <TextField
+              <PlaceSearchField
                 autoFocus
-                placeholder="예: 서울 · 강남역"
+                placeholder="예: 강남역, 서울역, 김포공항"
                 value={draft.origin}
-                onChange={(e) => update({ origin: e.target.value })}
+                selected={draft.originLocation}
+                /* 직접 타이핑하면 이전에 고른 좌표는 더 이상 맞지 않으므로 비운다 */
+                onChangeText={(text) => update({ origin: text, originLocation: undefined })}
+                onSelectPlace={(place) => update({ origin: place.name, originLocation: place })}
               />
             }
           />

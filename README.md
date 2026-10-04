@@ -7,7 +7,8 @@ React + TypeScript + Vite 로 만든 AI 여행 일정 플래너 웹 UI입니다.
 
 ```bash
 npm run install:all   # 프론트 + server/ 의존성 설치
-cp server/.env.example server/.env   # DB 접속 정보, JWT 키, ANTHROPIC_API_KEY 입력
+cp server/.env.example server/.env   # DB 접속 정보, JWT 키, ANTHROPIC_API_KEY, GOOGLE_MAPS_API_KEY 입력
+cp .env.example .env                 # (선택) VITE_GOOGLE_MAPS_API_KEY — 없으면 지도는 SVG 목업으로 동작
 
 npm run dev:server    # API 서버  http://localhost:4000  (터미널 1)
 npm run dev           # 프론트    http://localhost:5173  (터미널 2, /api 는 4000 으로 프록시)
@@ -17,6 +18,26 @@ npm run typecheck     # 프론트 + 서버 타입 검사
 ```
 
 회원가입 화면에서 계정을 만들면 원격 MariaDB `users` 테이블에 저장되고, 가입한 계정으로만 로그인할 수 있습니다.
+
+### Google Maps 연동
+
+지도와 주소 자동완성은 Google Maps Platform 을 씁니다. 키가 하나도 없어도 앱은 동작합니다(아래 "폴백" 참고).
+
+| 어디서 | 키 | 필요한 API | 키 제한 |
+| --- | --- | --- | --- |
+| 프론트 `.env` → `VITE_GOOGLE_MAPS_API_KEY` | 브라우저 키 | Maps JavaScript API, Places API (New) | HTTP 리퍼러 (`http://localhost:5173/*`, 배포 도메인) |
+| 서버 `server/.env` → `GOOGLE_MAPS_API_KEY` | 서버 키 | Places API (New), Geocoding API | IP 주소 (서버 IP) |
+
+- **플래너 지도** ([`TripMap`](src/components/map/TripMap.tsx)) — 장소 핀과 방문 순서를 잇는 동선을 Google 지도 위에 그립니다.
+  Claude 가 일정과 함께 각 장소의 `lat/lng` 를 추정하면, 서버가 [`geocode.ts`](server/src/maps/geocode.ts) 에서
+  Places Text Search(AI 추정 좌표를 `locationBias` 로 사용) → Geocoding API 순으로 실제 좌표로 보정해 `MapPlace.lat/lng/address` 에 저장합니다.
+  보정 결과는 서버 메모리에 캐시되고, 일정을 수정할 때 이미 보정된 장소는 다시 조회하지 않습니다.
+- **출발지 자동완성** ([`PlaceSearchField`](src/components/map/PlaceSearchField.tsx)) — 설정 › 기본 출발지에서 두 글자 이상 입력하면
+  한국 내 장소를 제안하고, 고르면 `DepartureSettings.originLocation` 에 `placeId/주소/좌표` 를 저장합니다. 세션 토큰을 써서 과금을 한 세션으로 묶습니다.
+- **폴백** — `VITE_GOOGLE_MAPS_API_KEY` 가 없거나 스크립트 로드에 실패하면 기존 SVG 목업([`MapCanvas`](src/components/map/MapCanvas.tsx))을,
+  좌표가 없는 옛 여행 데이터도 목업을 씁니다. 서버 키가 없으면 보정 없이 AI 추정 좌표를 그대로 씁니다.
+- **한계** — Google Directions API 는 한국에서 자동차·도보 경로를 제공하지 않으므로, 지도의 선은 실제 도로가 아니라 장소를 순서대로 잇는 직선입니다.
+- `VITE_GOOGLE_MAPS_MAP_ID` 는 Advanced Marker 용 Map ID 입니다. 비우면 개발용 `DEMO_MAP_ID` 를 쓰므로 배포 전에는 콘솔에서 Map ID 를 만들어 넣어 주세요.
 
 ### API 서버 (`server/`)
 
@@ -112,11 +133,11 @@ src/
 │   ├── ui/                 # 디자인 시스템 프리미티브 (Button, TextField, Modal …)
 │   ├── layout/             # AppShell, Sidebar, AuthLayout, SettingsLayout
 │   ├── planner/            # 플래너 전용 (ChatPanel, Timeline, BudgetCard …)
-│   ├── map/                # 지도 · 동선 (MapCanvas, MapView, RouteSummary)
+│   ├── map/                # 지도 · 동선 (TripMap, GoogleMapCanvas, MapCanvas 목업, PlaceSearchField, MapView, RouteSummary)
 │   ├── modals/             # 공유 / 이미지 저장 / 확인 대화상자
 │   └── settings/           # 설정 화면 공통 틀 (SettingsPanel)
 ├── context/                # 전역 상태 (Auth, Trip, Settings, Toast)
-├── hooks/                  # useLocalStorage, useSettingsDraft
+├── hooks/                  # useLocalStorage, useSettingsDraft, usePlaceAutocomplete, useGoogleMapsReady, useResolvedTheme
 ├── lib/                    # 순수 함수 (format, validation, route, id) + API 클라이언트 (api, authApi, tripsApi, aiApi)
 ├── data/                   # 초기 데이터 (공유 모달 목업, 기본 설정)
 ├── types/                  # 도메인 타입 한곳에 모음
@@ -128,7 +149,8 @@ server/
 ├── src/ai/router.ts        # /api/ai/chat — Claude 호출, 응답 검증
 ├── src/ai/schema.ts        # 구조화 출력 JSON Schema (Trip 형태)
 ├── src/ai/prompt.ts        # 시스템 프롬프트
-├── src/ai/convert.ts       # 모델 출력 ↔ 프론트 Trip 변환 (id 부여, 합계 재계산)
+├── src/ai/convert.ts       # 모델 출력 ↔ 프론트 Trip 변환 (id 부여, 합계 재계산, 좌표 검증)
+├── src/maps/geocode.ts     # 장소 좌표 보정 (Google Places Text Search → Geocoding 폴백, 메모리 캐시)
 ├── src/trips/router.ts     # /api/trips — 목록 / 상세 / 북마크 / 삭제
 ├── src/trips/repo.ts       # trips · chat_messages 조회/저장, 사이드바 요약 계산
 ├── src/db.ts               # MariaDB 커넥션 풀, ensureSchema
@@ -154,8 +176,8 @@ server/
 - **AI 응답** → 완료. [`TripContext`](src/context/TripContext.tsx) 가 [`src/lib/aiApi.ts`](src/lib/aiApi.ts) 를 통해 `server/src/ai/` 와 통신합니다.
   스트리밍 응답은 아직 없습니다.
 - **여행 · 대화 저장** → 완료. [`src/lib/tripsApi.ts`](src/lib/tripsApi.ts) ↔ `server/src/trips/`.
-- **지도** → [`src/components/map/MapCanvas.tsx`](src/components/map/MapCanvas.tsx) 를 카카오/네이버 지도 SDK로 바꿉니다.
-  좌표는 0~100 비율(`MapPlace.x/y`)로만 주고받으므로 상위 컴포넌트는 손댈 필요가 없습니다.
+- **지도** → 완료. [`TripMap`](src/components/map/TripMap.tsx) 이 Google Maps([`GoogleMapCanvas`](src/components/map/GoogleMapCanvas.tsx))를 그리고,
+  키가 없거나 좌표가 없으면 SVG 목업([`MapCanvas`](src/components/map/MapCanvas.tsx))으로 폴백합니다. 실제 도로 경로(Directions)는 아직 없습니다.
 - **인증** → 완료. [`AuthContext`](src/context/AuthContext.tsx) 가 [`src/lib/authApi.ts`](src/lib/authApi.ts) 를 통해 `server/` 와 통신합니다.
 - **설정 저장** → [`SettingsContext`](src/context/SettingsContext.tsx) 의 `localStorage` 호출을 API 요청으로 바꿉니다.
   (`useAuth().token` 을 `apiFetch` 의 `token` 옵션으로 넘기면 됩니다.)

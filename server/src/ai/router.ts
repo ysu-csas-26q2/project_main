@@ -15,6 +15,7 @@ import {
   type ChatMessage,
   type TripSummary,
 } from '../trips/repo.js'
+import { geocodePlaces } from '../maps/geocode.js'
 import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
 import { buildSystemPrompt } from './prompt.js'
@@ -238,8 +239,14 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
     const history = (await recentMessages(row.id)).map((m) => ({ role: m.role, text: m.text }))
     const structured = await askClaude(anthropic, currentTrip, history)
 
-    /* 4. 결과 저장 */
-    const trip = structured.trip ? toClientTrip(structured.trip, row.id) : null
+    /* 4. 장소 좌표 보정 (Google Places/Geocoding) 후 저장 — 키가 없으면 AI 추정값 유지 */
+    let trip = structured.trip ? toClientTrip(structured.trip, row.id) : null
+    if (trip) {
+      trip = {
+        ...trip,
+        places: await geocodePlaces(trip.places, trip.destination, currentTrip?.places ?? []),
+      }
+    }
     const isNewPlan = trip !== null && currentTrip === null
 
     const message = await insertMessage(row.id, {

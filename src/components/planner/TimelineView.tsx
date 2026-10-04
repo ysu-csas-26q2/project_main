@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui'
-import { MapCanvas } from '@/components/map/MapCanvas'
+import { TripMap } from '@/components/map/TripMap'
 import { BudgetCard } from './BudgetCard'
 import { ChecklistCard } from './ChecklistCard'
 import { CourseCards } from './CourseCards'
@@ -65,19 +65,21 @@ export function TimelineView() {
             </button>
           }
         >
-          <button
-            type="button"
-            className="timeline-view__map-button"
-            onClick={() => goToMap('map')}
-            aria-label="동선 지도 크게 보기"
-          >
-            <MapCanvas
+          {/* 실제 지도 안에는 링크가 들어가므로 <button> 으로 감싸지 않고 투명 버튼을 위에 덮는다 */}
+          <div className="timeline-view__map-preview">
+            <TripMap
               compact
               controls={false}
               regionLabel={trip.destination}
               places={trip.places}
             />
-          </button>
+            <button
+              type="button"
+              className="timeline-view__map-button"
+              onClick={() => goToMap('map')}
+              aria-label="동선 지도 크게 보기"
+            />
+          </div>
         </Card>
       </aside>
     </div>

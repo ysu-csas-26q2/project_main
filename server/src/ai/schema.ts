@@ -80,6 +80,10 @@ export interface AiPlace {
   name: string
   x: number
   y: number
+  /** 위도 (WGS84). 모델이 아는 대로 추정, 서버가 Geocoding 으로 보정 */
+  lat: number
+  /** 경도 (WGS84) */
+  lng: number
   day: number
   /** 없으면 '' */
   legIcon: string
@@ -197,6 +201,8 @@ const placeSchema = obj({
   name: str('장소 이름'),
   x: num('지도 가로 위치. 0~100 사이 비율. 실제 지리적 상대 위치를 대략 반영'),
   y: num('지도 세로 위치. 0~100 사이 비율. 위(북)가 0'),
+  lat: num('장소의 위도(WGS84). 예: 35.1587. 소수 4자리 이상, 아는 만큼 정확하게'),
+  lng: num('장소의 경도(WGS84). 예: 129.1604'),
   day: int('방문 일차'),
   legIcon: str("다음 장소로 이동하는 수단 이모지. 예: '🚌', '🚕', '🚶‍♀️'. 마지막 장소는 빈 문자열 ''"),
 })

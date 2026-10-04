@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Card, SegmentedControl } from '@/components/ui'
 import { TripHeader } from '@/components/planner/TripHeader'
-import { MapCanvas } from './MapCanvas'
+import { TripMap } from './TripMap'
 import { DayRouteList, RouteOverview, legDuration } from './RouteSummary'
 import { useActiveTrip, type DayFilter } from '@/context/TripContext'
 import { formatDuration } from '@/lib/format'
@@ -66,7 +66,7 @@ export function MapView() {
         </div>
 
         <div className="map-view__canvas">
-          <MapCanvas
+          <TripMap
             regionLabel={trip.destination}
             places={places}
             selectedPlaceId={selectedPlaceId}
@@ -78,7 +78,7 @@ export function MapView() {
 
         <p className="map-view__hint">
           <span aria-hidden="true">💡</span> Day 탭을 선택하면 해당 날짜의 이동만 크게 볼
-          수 있어요.
+          수 있어요. 지도의 선은 방문 순서를 잇는 직선이며 실제 도로 경로는 아니에요.
         </p>
       </div>
 

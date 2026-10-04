@@ -1,6 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { ACTIVITY_KINDS, TRANSPORT_MODES, type AiTrip } from './schema.js'
 
+/** 프론트 `MapPlace` 와 동일 */
+export interface ClientPlace {
+  id: string
+  order: number
+  name: string
+  x: number
+  y: number
+  /** 실제 좌표. AI 추정값을 geocode.ts 가 보정한다. 없으면 undefined */
+  lat?: number
+  lng?: number
+  address?: string
+  day: number
+  legIcon?: string
+}
+
 /**
  * 프론트 `src/types/index.ts` 의 Trip 과 동일한 형태.
  * (서버/프론트 공유 패키지가 없어 필요한 부분만 여기서 다시 선언한다.)
@@ -44,15 +59,7 @@ export interface ClientTrip {
     }[]
     distanceKm: number
   }[]
-  places: {
-    id: string
-    order: number
-    name: string
-    x: number
-    y: number
-    day: number
-    legIcon?: string
-  }[]
+  places: ClientPlace[]
   budget: { id: string; icon: string; label: string; amount: number }[]
   travelerCount: number
   checklist: { id: string; icon: string; category: string; text: string }[]
@@ -79,6 +86,26 @@ const optionalText = (value: string | null | undefined) => {
 /** 0 이하·NaN → undefined */
 const optionalMinutes = (value: number | null | undefined) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined
+
+/**
+ * 대한민국 영토 안에 들어오는 좌표만 믿는다 (모델이 0 이나 엉뚱한 값을 내는 경우 제외).
+ * 위도 33~39, 경도 124~132 — 제주·울릉도·독도 포함.
+ */
+export function isKoreaCoord(lat: unknown, lng: unknown): lat is number {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= 33 &&
+    lat <= 39 &&
+    lng >= 124 &&
+    lng <= 132
+  )
+}
+
+const optionalCoord = (lat: number | null | undefined, lng: number | null | undefined) =>
+  isKoreaCoord(lat, lng) ? { lat: Number(lat.toFixed(6)), lng: Number((lng as number).toFixed(6)) } : {}
 
 /** 목록에 없는 이동 수단은 가장 가까운 것으로 보정 */
 function normalizeTransport(value: string | null | undefined): string | undefined {
@@ -152,12 +179,13 @@ export function toClientTrip(ai: AiTrip, previousId?: string): ClientTrip {
 
   const places = [...ai.places]
     .sort((a, b) => a.order - b.order)
-    .map((p, i) => ({
+    .map<ClientPlace>((p, i) => ({
       id: `p${i + 1}`,
       order: i + 1,
-      name: p.name,
+      name: p.name.trim(),
       x: clamp(p.x, 4, 96),
       y: clamp(p.y, 4, 96),
+      ...optionalCoord(p.lat, p.lng),
       day: p.day,
       legIcon: optionalText(p.legIcon),
     }))
@@ -233,6 +261,8 @@ export function toAiTrip(trip: ClientTrip): AiTrip {
       name: p.name,
       x: p.x,
       y: p.y,
+      lat: p.lat ?? 0,
+      lng: p.lng ?? 0,
       day: p.day,
       legIcon: p.legIcon ?? '',
     })),

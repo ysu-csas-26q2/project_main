@@ -13,6 +13,17 @@
   min-height: 150px;
 }
 
+/* 구글 지도 스크립트 로딩 중 자리표시 문구 */
+.map__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .map__bg,
 .map__routes {
   position: absolute;

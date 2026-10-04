@@ -83,9 +83,17 @@ export interface MapPlace {
   id: string
   order: number
   name: string
-  /** 0~100 비율 좌표 (지도 SVG 뷰박스 기준) */
+  /** 0~100 비율 좌표 (지도 SVG 뷰박스 기준) — 구글지도 좌표가 없을 때의 폴백 */
   x: number
   y: number
+  /**
+   * 실제 위도/경도. AI 가 추정한 값을 서버가 Google Geocoding 으로 보정한다.
+   * 구글지도 연동 이전에 저장된 여행에는 없을 수 있다.
+   */
+  lat?: number
+  lng?: number
+  /** Geocoding 으로 확인된 주소 (있을 때만) */
+  address?: string
   day: number
   /** 다음 장소로 이동할 때의 수단 아이콘 */
   legIcon?: string
@@ -166,8 +174,22 @@ export type DetailLevel = 'brief' | 'normal' | 'detailed'
 export type LocationPermission = 'while-using' | 'ask' | 'deny'
 export type HistoryRetention = '30d' | '90d' | 'forever'
 
+/** Google Places 자동완성으로 고른 출발지의 상세 정보 */
+export interface PlaceLocation {
+  placeId: string
+  /** 표시용 이름. 예: '강남역' */
+  name: string
+  /** 전체 주소. 예: '서울특별시 강남구 강남대로 396' */
+  address: string
+  lat: number
+  lng: number
+}
+
 export interface DepartureSettings {
+  /** 화면에 보여주는 출발지 문자열 (직접 입력 가능) */
   origin: string
+  /** 자동완성으로 선택했을 때만 채워진다. 직접 타이핑하면 비워진다. */
+  originLocation?: PlaceLocation
   preferredTransport: TransportMode[]
 }
 
