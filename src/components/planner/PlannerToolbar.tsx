@@ -8,13 +8,8 @@ const VIEW_OPTIONS: { value: PlannerView; label: string }[] = [
   { value: 'route', label: '동선' },
 ]
 
-export interface PlannerToolbarProps {
-  onSaveImage: () => void
-  onShare: () => void
-}
-
-/** 본문 상단 툴바 — 뷰 전환 + 저장/공유 */
-export function PlannerToolbar({ onSaveImage, onShare }: PlannerToolbarProps) {
+/** 본문 상단 툴바 — 뷰 전환 */
+export function PlannerToolbar() {
   const { view, setView } = useTrip()
 
   return (
@@ -26,15 +21,6 @@ export function PlannerToolbar({ onSaveImage, onShare }: PlannerToolbarProps) {
         value={view}
         onChange={setView}
       />
-
-      <div className="toolbar__actions">
-        <button type="button" className="toolbar__btn" onClick={onSaveImage}>
-          <span aria-hidden="true">↓</span> 이미지로 저장
-        </button>
-        <button type="button" className="toolbar__btn toolbar__btn--primary" onClick={onShare}>
-          <span aria-hidden="true">↗</span> 공유하기
-        </button>
-      </div>
     </div>
   )
 }
