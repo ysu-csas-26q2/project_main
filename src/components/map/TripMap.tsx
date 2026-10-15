@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { Component, useEffect, useMemo, type ErrorInfo, type ReactNode } from 'react'
 import { useGoogleMapsReady } from '@/hooks/useGoogleMapsReady'
 import { hasGeo } from '@/lib/googleMaps'
 import { GoogleMapCanvas } from './GoogleMapCanvas'
@@ -52,5 +52,32 @@ export function TripMap(props: TripMapProps) {
     )
   }
 
-  return <GoogleMapCanvas {...props} places={geoPlaces} />
+  return (
+    <GoogleMapErrorBoundary fallback={<MapCanvas {...props} />}>
+      <GoogleMapCanvas {...props} places={geoPlaces} />
+    </GoogleMapErrorBoundary>
+  )
+}
+
+/**
+ * 구글 지도 내부에서 예외가 나면 React 트리 전체가 내려가 화면이 통째로 비어 버린다(블랙 스크린).
+ * 지도 영역만 SVG 목업으로 바꿔 앱은 계속 쓸 수 있게 하고, 원인은 콘솔에 남긴다.
+ */
+class GoogleMapErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.error('[maps] Google 지도 렌더링 중 오류가 나서 목업 지도로 전환했어요:', error, info.componentStack)
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
 }

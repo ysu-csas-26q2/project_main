@@ -25,7 +25,7 @@ export function MapView() {
   const activeDay =
     dayFilter === 'all' ? null : (trip.days.find((d) => d.day === dayFilter) ?? null)
 
-  const places = placesForFilter(trip, dayFilter)
+  const places = useMemo(() => placesForFilter(trip, dayFilter), [trip, dayFilter])
 
   /* Day 필터 기준 헤더 수치 */
   const headline =
