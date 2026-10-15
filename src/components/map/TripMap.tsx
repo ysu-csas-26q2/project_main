@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useGoogleMapsReady } from '@/hooks/useGoogleMapsReady'
 import { hasGeo } from '@/lib/googleMaps'
 import { GoogleMapCanvas } from './GoogleMapCanvas'
@@ -17,6 +17,24 @@ export type TripMapProps = MapCanvasProps
 export function TripMap(props: TripMapProps) {
   const readiness = useGoogleMapsReady()
   const geoPlaces = useMemo(() => props.places.filter(hasGeo), [props.places])
+
+  /* 개발 중 목업으로 떨어진 이유를 콘솔에 알려 준다 (조용한 폴백 디버깅용) */
+  useEffect(() => {
+    if (!import.meta.env.DEV || props.places.length === 0) return
+    if (readiness === 'disabled') {
+      console.warn(
+        '[maps] VITE_GOOGLE_MAPS_API_KEY 가 비어 있어 SVG 목업 지도를 표시합니다. 프로젝트 루트 .env 에 키를 넣고 Vite 개발 서버를 재시작하세요.',
+      )
+    } else if (readiness === 'failed') {
+      console.warn(
+        '[maps] Google Maps 스크립트 로드/인증 실패로 SVG 목업 지도를 표시합니다. 키의 "Maps JavaScript API" 활성화 · 결제 계정 · HTTP 리퍼러 제한을 확인하세요.',
+      )
+    } else if (geoPlaces.length === 0) {
+      console.warn(
+        '[maps] 이 여행의 장소에 위도·경도가 없어 SVG 목업 지도를 표시합니다. (Google Maps 연동 이전에 만든 여행이면 일정을 다시 생성하세요)',
+      )
+    }
+  }, [readiness, geoPlaces.length, props.places.length])
 
   /* 좌표가 없는 옛 데이터거나 구글지도를 못 쓰면 목업 */
   if (geoPlaces.length === 0 || readiness === 'disabled' || readiness === 'failed') {
