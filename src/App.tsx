@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { SettingsProvider } from '@/context/SettingsContext'
 import { ToastProvider } from '@/context/ToastContext'
 import { TripProvider } from '@/context/TripContext'
+import { useServerSettingsSync } from '@/hooks/useServerSettingsSync'
 import { AppRoutes } from '@/routes'
 
 /**
@@ -19,6 +20,7 @@ export default function App() {
         <ToastProvider>
           <AuthProvider>
             <TripProvider>
+              <ServerSettingsSync />
               <GoogleMapsProvider>
                 <AppRoutes />
               </GoogleMapsProvider>
@@ -28,4 +30,10 @@ export default function App() {
       </SettingsProvider>
     </BrowserRouter>
   )
+}
+
+/** 로그인 시 서버에 저장된 설정(기본 출발지)을 불러온다 */
+function ServerSettingsSync() {
+  useServerSettingsSync()
+  return null
 }

@@ -1,9 +1,25 @@
+import type { DepartureSettings } from '../settings/repo.js'
 import type { AiTrip } from './schema.js'
+
+/** 설정의 기본 출발지를 프롬프트용 한 줄로. 저장한 적 없으면 null */
+function describeOrigin(departure: DepartureSettings | null): string | null {
+  if (!departure) return null
+  const loc = departure.originLocation
+  const parts = [departure.origin]
+  if (loc?.address && loc.address !== departure.origin) parts.push(`주소: ${loc.address}`)
+  if (loc?.lat !== undefined && loc.lng !== undefined) parts.push(`좌표: ${loc.lat}, ${loc.lng}`)
+  return parts.join(' / ')
+}
 
 /**
  * 시스템 프롬프트. 현재 열려 있는 여행(있다면)을 함께 넘겨 모델이 "수정" 과 "신규 생성" 을 구분할 수 있게 한다.
+ * 사용자가 설정에 저장한 기본 출발지가 있으면 출발지 기본값으로 쓴다.
  */
-export function buildSystemPrompt(currentTrip: AiTrip | null, today: Date): string {
+export function buildSystemPrompt(
+  currentTrip: AiTrip | null,
+  today: Date,
+  departure: DepartureSettings | null = null,
+): string {
   const todayText = today.toLocaleDateString('ko-KR', {
     year: 'numeric',
     month: 'long',
@@ -20,6 +36,13 @@ ${JSON.stringify(currentTrip)}
     : `## 현재 열려 있는 여행
 아직 없습니다. 사용자가 목적지·기간 등을 말하면 새 여행 일정을 만들어 주세요.`
 
+  const origin = describeOrigin(departure)
+  const originSection = origin
+    ? `## 사용자 기본 출발지
+사용자가 설정에 저장한 출발지는 **${origin}** 입니다. 대화에서 다른 출발지를 말하지 않으면 이곳에서 출발하고 이곳으로 돌아오는 일정으로 만들고, 첫날 이동·귀가 이동·\`train\` 의 출발역도 이 출발지에서 가장 가까운 역·터미널·공항 기준으로 잡습니다.`
+    : `## 사용자 기본 출발지
+설정된 출발지가 없습니다. 대화에서 말하지 않으면 서울에서 출발하는 것으로 가정합니다.`
+
   return `당신은 "여정" 서비스의 AI 국내 여행 플래너입니다. 사용자의 자연어 요청을 바탕으로 한국 국내 여행 일정을 설계하고, 지정된 JSON 스키마 형식으로만 응답합니다.
 
 오늘 날짜: ${todayText}
@@ -29,7 +52,7 @@ ${JSON.stringify(currentTrip)}
 - \`tripAction\`:
   - 사용자가 새 여행을 요청했거나(목적지, 기간 등), 기존 일정의 수정을 요청했으면 \`"replace"\` 로 두고 \`trip\` 에 **완전한 전체 일정**을 넣습니다.
   - 단순 질문·잡담·정보 확인(날씨, 예산 문의, 숙소 추천 문의 등)이라 일정이 바뀌지 않으면 \`"none"\` 으로 두고 \`trip\` 은 \`null\` 로 둡니다.
-- 필수 정보(목적지, 기간)가 없으면 일정을 만들지 말고 \`tripAction: "none"\` 으로 한 가지씩만 되물어 주세요. 출발지·인원·교통수단은 말하지 않으면 각각 서울, 2명, 가장 편한 수단으로 가정하고 만들어도 됩니다.
+- 필수 정보(목적지, 기간)가 없으면 일정을 만들지 말고 \`tripAction: "none"\` 으로 한 가지씩만 되물어 주세요. 출발지·인원·교통수단은 말하지 않으면 각각 아래 "사용자 기본 출발지", 2명, 가장 편한 수단으로 가정하고 만들어도 됩니다.
 - \`confirmation\`: 일정을 만들거나 바꿨을 때만 짧은 확인 문구를 넣습니다. 예: "부산 2박 3일 일정 생성 완료", "2일차 점심 자갈치시장으로 변경 완료". 없으면 빈 문자열 "".
 - \`hint\`: 다음에 할 수 있는 행동을 한 문장으로. 예: "“2일차 저녁만 조용한 식당으로 바꿔줘” 처럼 일부만 수정할 수 있어요." 없으면 빈 문자열 "".
 - 값이 없는 문자열 필드(description, transport, legIcon 등)는 빈 문자열 "", 없는 숫자 필드(durationMin)는 0 으로 둡니다. null 은 \`trip\` 에만 씁니다.
@@ -47,6 +70,8 @@ ${JSON.stringify(currentTrip)}
 - \`train\` 은 출발지에서 목적지까지의 대표 교통편 정보(기차가 아니어도 버스/항공 정보로 채움).
 - 기존 일정을 수정할 때는 사용자가 요청한 부분만 바꾸고 나머지는 그대로 유지합니다. 날짜·인원 등 기본 정보도 유지합니다.
 - 날짜 형식: \`startDate\` 는 '2026.11.03', \`endDate\` 는 '11.05', \`days[].date\` 는 '11.03 (화)'. 사용자가 날짜를 말하지 않으면 오늘 기준 2주 뒤 주말부터로 잡습니다.
+
+${originSection}
 
 ${tripSection}`
 }

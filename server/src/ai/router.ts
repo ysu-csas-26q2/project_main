@@ -16,6 +16,7 @@ import {
   type TripSummary,
 } from '../trips/repo.js'
 import { geocodePlaces } from '../maps/geocode.js'
+import { findDeparture, type DepartureSettings } from '../settings/repo.js'
 import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
 import { buildSystemPrompt } from './prompt.js'
@@ -144,8 +145,9 @@ async function askClaude(
   anthropic: Anthropic,
   currentTrip: ClientTrip | null,
   history: { role: 'user' | 'ai'; text: string }[],
+  departure: DepartureSettings | null,
 ): Promise<AiStructuredReply> {
-  const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date())
+  const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date(), departure)
   const messages = toAnthropicMessages(history)
 
   const createWithFallback = () =>
@@ -235,9 +237,10 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
     /* 2. 사용자 메시지 저장 (AI 가 실패해도 무엇을 물었는지는 남긴다) */
     const userMessage = await insertMessage(row.id, { role: 'user', text: input.text })
 
-    /* 3. 최근 이력으로 Claude 호출 */
-    const history = (await recentMessages(row.id)).map((m) => ({ role: m.role, text: m.text }))
-    const structured = await askClaude(anthropic, currentTrip, history)
+    /* 3. 최근 이력 + 사용자 기본 출발지로 Claude 호출 */
+    const [recent, departure] = await Promise.all([recentMessages(row.id), findDeparture(userId)])
+    const history = recent.map((m) => ({ role: m.role, text: m.text }))
+    const structured = await askClaude(anthropic, currentTrip, history, departure)
 
     /* 4. 장소 좌표 보정 (Google Places/Geocoding) 후 저장 — 키가 없으면 AI 추정값 유지 */
     let trip = structured.trip ? toClientTrip(structured.trip, row.id) : null

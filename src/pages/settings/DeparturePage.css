@@ -1,0 +1,17 @@
+/* 장소 자동완성 입력 + 카카오 주소 검색 버튼을 한 줄에 */
+.departure-origin {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.departure-origin > .place-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.departure-origin > button {
+  flex: none;
+  margin-top: 4px;
+}

@@ -174,21 +174,25 @@ export type DetailLevel = 'brief' | 'normal' | 'detailed'
 export type LocationPermission = 'while-using' | 'ask' | 'deny'
 export type HistoryRetention = '30d' | '90d' | 'forever'
 
-/** Google Places 자동완성으로 고른 출발지의 상세 정보 */
+/** 주소 검색(카카오 우편번호) 또는 Google Places 로 고른 장소의 상세 정보 */
 export interface PlaceLocation {
+  /** Google placeId, 카카오 주소 검색이면 `kakao:우편번호` */
   placeId: string
   /** 표시용 이름. 예: '강남역' */
   name: string
   /** 전체 주소. 예: '서울특별시 강남구 강남대로 396' */
   address: string
-  lat: number
-  lng: number
+  /** 우편번호 (카카오 주소 검색일 때만) */
+  zonecode?: string
+  /** 좌표는 카카오 주소 검색에서 오지 않으므로 Google 지오코딩이 성공했을 때만 채워진다 */
+  lat?: number
+  lng?: number
 }
 
 export interface DepartureSettings {
-  /** 화면에 보여주는 출발지 문자열 (직접 입력 가능) */
+  /** 화면에 보여주는 출발지 문자열 */
   origin: string
-  /** 자동완성으로 선택했을 때만 채워진다. 직접 타이핑하면 비워진다. */
+  /** 주소 검색으로 선택했을 때 채워진다. */
   originLocation?: PlaceLocation
   preferredTransport: TransportMode[]
 }

@@ -6,6 +6,7 @@ import { authRouter } from './auth.js'
 import { ensureSchema, pool } from './db.js'
 import { env } from './env.js'
 import { errorHandler } from './errors.js'
+import { settingsRouter } from './settings/router.js'
 import { tripsRouter } from './trips/router.js'
 
 const app = express()
@@ -18,6 +19,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRouter)
 app.use('/api/trips', tripsRouter)
 app.use('/api/ai', aiRouter)
+app.use('/api/settings', settingsRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ code: 'NOT_FOUND', message: '요청한 경로를 찾을 수 없어요.' })

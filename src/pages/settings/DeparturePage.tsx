@@ -1,9 +1,17 @@
 import { useState } from 'react'
+import { useMapsLibrary } from '@vis.gl/react-google-maps'
 import { Button, ChipGroup, SettingRow } from '@/components/ui'
+import { AddressSearchModal } from '@/components/map/AddressSearchModal'
 import { PlaceSearchField } from '@/components/map/PlaceSearchField'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
+import { useAuth } from '@/context/AuthContext'
+import { useToast } from '@/context/ToastContext'
 import { useSettingsDraft } from '@/hooks/useSettingsDraft'
+import { isApiError } from '@/lib/api'
+import { formatPostcodeResult, type PostcodeResult } from '@/lib/kakaoPostcode'
+import { settingsApi } from '@/lib/settingsApi'
 import type { TransportMode } from '@/types'
+import './DeparturePage.css'
 
 const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
   { value: 'KTX', label: 'KTX' },
@@ -15,7 +23,48 @@ const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
 /** 설정 · 기본 출발지 및 교통 */
 export function DeparturePage() {
   const { draft, update, dirty, save, cancel } = useSettingsDraft('departure')
+  const { token } = useAuth()
+  const { showToast } = useToast()
   const [editingOrigin, setEditingOrigin] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  /* 키가 없거나 로드 전이면 null — 그때는 좌표 없이 주소만 저장한다 */
+  const geocoding = useMapsLibrary('geocoding')
+
+  /** 출발지는 서버에도 저장해 AI 가 일정을 만들 때 참고하게 한다. 서버 저장이 실패하면 로컬에도 저장하지 않는다. */
+  const onSave = async () => {
+    if (token) {
+      try {
+        await settingsApi.saveDeparture(token, {
+          origin: draft.origin.trim(),
+          originLocation: draft.originLocation,
+        })
+      } catch (err) {
+        showToast(isApiError(err) ? err.message : '출발지를 저장하지 못했어요.', 'danger')
+        return
+      }
+    }
+    save()
+    setEditingOrigin(false)
+  }
+
+  const onSelectAddress = async (data: PostcodeResult) => {
+    setSearchOpen(false)
+    const { name, address } = formatPostcodeResult(data)
+    const location = { placeId: `kakao:${data.zonecode}`, name, address, zonecode: data.zonecode }
+    update({ origin: name, originLocation: location })
+
+    if (!geocoding) return
+    try {
+      const { results } = await new geocoding.Geocoder().geocode({
+        address: data.roadAddress || data.jibunAddress,
+        region: 'kr',
+      })
+      const loc = results[0]?.geometry.location
+      if (loc) update({ originLocation: { ...location, lat: loc.lat(), lng: loc.lng() } })
+    } catch (err) {
+      console.warn('[maps] 출발지 좌표 조회 실패:', err)
+    }
+  }
 
   return (
     <SettingsPanel
@@ -24,10 +73,7 @@ export function DeparturePage() {
       description="자주 출발하는 곳과 선호 교통을 저장하면 여행 계획을 더 빠르게 시작할 수 있어요."
       actions={{
         dirty,
-        onSave: () => {
-          save()
-          setEditingOrigin(false)
-        },
+        onSave: () => void onSave(),
         onCancel: () => {
           cancel()
           setEditingOrigin(false)
@@ -60,17 +106,22 @@ export function DeparturePage() {
           <SettingRow
             stacked
             label="출발지 입력"
-            description="역·터미널·공항 이름이나 주소를 입력하고 제안 목록에서 골라 주세요."
+            description="역·터미널·공항 이름을 입력해 제안 목록에서 고르거나, 주소 검색으로 정확한 주소를 찾아 주세요."
             control={
-              <PlaceSearchField
-                autoFocus
-                placeholder="예: 강남역, 서울역, 김포공항"
-                value={draft.origin}
-                selected={draft.originLocation}
-                /* 직접 타이핑하면 이전에 고른 좌표는 더 이상 맞지 않으므로 비운다 */
-                onChangeText={(text) => update({ origin: text, originLocation: undefined })}
-                onSelectPlace={(place) => update({ origin: place.name, originLocation: place })}
-              />
+              <div className="departure-origin">
+                <PlaceSearchField
+                  autoFocus
+                  placeholder="예: 강남역, 서울역, 김포공항"
+                  value={draft.origin}
+                  selected={draft.originLocation}
+                  /* 직접 타이핑하면 이전에 고른 장소는 더 이상 맞지 않으므로 비운다 */
+                  onChangeText={(text) => update({ origin: text, originLocation: undefined })}
+                  onSelectPlace={(place) => update({ origin: place.name, originLocation: place })}
+                />
+                <Button size="sm" variant="outline" onClick={() => setSearchOpen(true)}>
+                  주소 검색
+                </Button>
+              </div>
             }
           />
         )}
@@ -89,6 +140,12 @@ export function DeparturePage() {
           }
         />
       </div>
+
+      <AddressSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onComplete={(data) => void onSelectAddress(data)}
+      />
     </SettingsPanel>
   )
 }

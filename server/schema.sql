@@ -43,3 +43,16 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   KEY idx_chat_messages_trip (trip_id, seq),
   CONSTRAINT fk_chat_messages_trip FOREIGN KEY (trip_id) REFERENCES trips (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 사용자별 기본 출발지. AI 가 일정을 만들 때 출발지로 참고한다.
+CREATE TABLE IF NOT EXISTS user_settings (
+  user_id         CHAR(36)     NOT NULL,
+  origin          VARCHAR(100) NOT NULL,
+  origin_address  VARCHAR(255) NULL,
+  origin_place_id VARCHAR(255) NULL,
+  origin_lat      DOUBLE       NULL,
+  origin_lng      DOUBLE       NULL,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_user_settings_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
