@@ -18,7 +18,23 @@ interface Options {
   minLength?: number
   /** 자동완성을 끌 때 (예: 사용자가 항목을 막 골랐을 때) */
   enabled?: boolean
+  /** 이 장소 유형만 제안한다 (Google primary type, 최대 5개). 비우면 전체 */
+  placeTypes?: readonly string[]
 }
+
+/** 역·터미널·공항만 — 기본 출발지 입력용 */
+export const STATION_PLACE_TYPES = [
+  'train_station',
+  'subway_station',
+  'bus_station',
+  'airport',
+  'light_rail_station',
+] as const
+
+/* 정류장(예: '고잔역2번출구')은 역 이름이 들어 있어도 출발지로는 부적합해서 걸러낸다 */
+const STOP_TYPES = ['bus_stop', 'transit_stop']
+const isStopOnly = (types: readonly string[], allowed: readonly string[]) =>
+  types.some((t) => STOP_TYPES.includes(t)) && !types.some((t) => allowed.includes(t))
 
 /**
  * Google Places Autocomplete (신규 `AutocompleteSuggestion` API).
@@ -28,7 +44,9 @@ interface Options {
  * - 키가 없거나 스크립트가 아직이면 suggestions 는 항상 [] (화면은 일반 입력창으로 동작).
  */
 export function usePlaceAutocomplete(input: string, options: Options = {}) {
-  const { debounceMs = 250, minLength = 2, enabled = true } = options
+  const { debounceMs = 250, minLength = 2, enabled = true, placeTypes } = options
+  /* 배열 리터럴이 매 렌더 새로 만들어져도 다시 검색하지 않도록 문자열로 비교한다 */
+  const typesKey = placeTypes?.join(',') ?? ''
 
   const readiness = useGoogleMapsReady()
   const places = useMapsLibrary('places')
@@ -61,11 +79,13 @@ export function usePlaceAutocomplete(input: string, options: Options = {}) {
     const timer = window.setTimeout(async () => {
       try {
         sessionRef.current ??= new places!.AutocompleteSessionToken()
+        const allowed = typesKey ? typesKey.split(',') : []
         const { suggestions: raw } = await places!.AutocompleteSuggestion.fetchAutocompleteSuggestions({
           input: query,
           language: 'ko',
           region: 'kr',
           includedRegionCodes: ['kr'],
+          ...(allowed.length > 0 ? { includedPrimaryTypes: allowed } : {}),
           sessionToken: sessionRef.current,
         })
         if (seq !== requestSeq.current) return
@@ -75,6 +95,7 @@ export function usePlaceAutocomplete(input: string, options: Options = {}) {
         for (const s of raw) {
           const p = s.placePrediction
           if (!p) continue
+          if (allowed.length > 0 && isStopOnly(p.types, allowed)) continue
           predictionsRef.current.set(p.placeId, p)
           next.push({
             placeId: p.placeId,
@@ -93,7 +114,7 @@ export function usePlaceAutocomplete(input: string, options: Options = {}) {
     }, debounceMs)
 
     return () => window.clearTimeout(timer)
-  }, [input, available, enabled, minLength, debounceMs, places, clear])
+  }, [input, available, enabled, minLength, debounceMs, places, clear, typesKey])
 
   /** 제안 항목을 골랐을 때 좌표·주소를 가져온다. 세션은 여기서 끝난다. */
   const resolve = useCallback(

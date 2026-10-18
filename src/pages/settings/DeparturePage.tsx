@@ -6,6 +6,7 @@ import { PlaceSearchField } from '@/components/map/PlaceSearchField'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
+import { STATION_PLACE_TYPES } from '@/hooks/usePlaceAutocomplete'
 import { useSettingsDraft } from '@/hooks/useSettingsDraft'
 import { isApiError } from '@/lib/api'
 import { formatPostcodeResult, type PostcodeResult } from '@/lib/kakaoPostcode'
@@ -106,7 +107,7 @@ export function DeparturePage() {
           <SettingRow
             stacked
             label="출발지 입력"
-            description="역·터미널·공항 이름을 입력해 제안 목록에서 고르거나, 주소 검색으로 정확한 주소를 찾아 주세요."
+            description="역·터미널·공항 이름을 입력해 제안 목록에서 골라 주세요. 집 등 다른 장소는 주소 검색을 이용해 주세요."
             control={
               <div className="departure-origin">
                 <PlaceSearchField
@@ -114,6 +115,7 @@ export function DeparturePage() {
                   placeholder="예: 강남역, 서울역, 김포공항"
                   value={draft.origin}
                   selected={draft.originLocation}
+                  placeTypes={STATION_PLACE_TYPES}
                   /* 직접 타이핑하면 이전에 고른 장소는 더 이상 맞지 않으므로 비운다 */
                   onChangeText={(text) => update({ origin: text, originLocation: undefined })}
                   onSelectPlace={(place) => update({ origin: place.name, originLocation: place })}

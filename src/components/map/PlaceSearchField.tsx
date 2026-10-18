@@ -13,7 +13,12 @@ export interface PlaceSearchFieldProps
   onSelectPlace: (place: PlaceLocation) => void
   /** 현재 확정된 장소 (있으면 입력창 아래 주소를 보여준다) */
   selected?: PlaceLocation
+  /** 이 장소 유형만 제안한다. 예: STATION_PLACE_TYPES */
+  placeTypes?: readonly string[]
 }
+
+/* 목록이 바뀐 직후의 클릭은 사용자가 의도한 항목이 아닐 수 있어 무시한다 (ms) */
+const CLICK_GUARD_MS = 300
 
 /**
  * Google Places 자동완성이 붙은 텍스트 입력.
@@ -24,6 +29,7 @@ export function PlaceSearchField({
   onChangeText,
   onSelectPlace,
   selected,
+  placeTypes,
   hint,
   id,
   ...rest
@@ -41,7 +47,9 @@ export function PlaceSearchField({
   const justSelected = selected?.name === value
   const { available, suggestions, loading, resolve } = usePlaceAutocomplete(value, {
     enabled: open && !justSelected,
+    placeTypes,
   })
+  const listChangedAt = useRef(0)
 
   /* 바깥 클릭으로 닫기 */
   useEffect(() => {
@@ -53,7 +61,10 @@ export function PlaceSearchField({
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open])
 
-  useEffect(() => setActiveIndex(-1), [suggestions])
+  useEffect(() => {
+    setActiveIndex(-1)
+    listChangedAt.current = Date.now()
+  }, [suggestions])
 
   const pick = async (placeId: string) => {
     setResolving(true)
@@ -64,6 +75,8 @@ export function PlaceSearchField({
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    /* 한글 조합 중에는 macOS 에서 방향키·엔터 keydown 이 한 번 더 들어와 항목이 하나씩 밀린다 */
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (!open || suggestions.length === 0) {
       if (e.key === 'ArrowDown' && suggestions.length > 0) setOpen(true)
       return
@@ -141,9 +154,11 @@ export function PlaceSearchField({
               aria-selected={index === activeIndex}
               className={`place-search__option ${index === activeIndex ? 'is-active' : ''}`}
               onMouseEnter={() => setActiveIndex(index)}
-              /* blur 보다 먼저 처리되도록 mousedown 에서 선택 */
-              onMouseDown={(e) => {
-                e.preventDefault()
+              /* mousedown 에서는 입력창 포커스만 유지하고, 선택은 click 에서 한다.
+                 누르는 사이 목록이 바뀌면 click 이 이 항목에 오지 않아 엉뚱한 장소가 선택되지 않는다 */
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (Date.now() - listChangedAt.current < CLICK_GUARD_MS) return
                 void pick(s.placeId)
               }}
             >
