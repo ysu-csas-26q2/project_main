@@ -13,6 +13,8 @@ export function GoogleMapsProvider({ children }: { children: ReactNode }) {
   return (
     <APIProvider
       apiKey={GOOGLE_MAPS_API_KEY}
+      /* 기본값 weekly 는 매주 바뀌어 마커 생성자 회귀가 그대로 들어온다 → 안정 채널로 고정 */
+      version="quarterly"
       language="ko"
       region="KR"
       libraries={['places', 'marker']}

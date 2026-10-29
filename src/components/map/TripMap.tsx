@@ -74,7 +74,11 @@ class GoogleMapErrorBoundary extends Component<
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    console.error('[maps] Google 지도 렌더링 중 오류가 나서 목업 지도로 전환했어요:', error, info.componentStack)
+    console.error(
+      `[maps] Google 지도 렌더링 중 오류가 나서 목업 지도로 전환했어요 (Maps JS ${window.google?.maps?.version ?? '?'}):`,
+      error,
+      info.componentStack,
+    )
   }
 
   render() {
