@@ -184,13 +184,23 @@ async function askClaude(
   const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date(), departure, preferences)
   const messages = toAnthropicMessages(history)
 
+  /*
+   * 스트리밍으로 받아 finalMessage() 로 합친다. 비스트리밍은 max_tokens 가 크면
+   * SDK 가 HTTP 타임아웃을 우려해 요청을 거부하므로, 긴 일정 JSON 을 받으려면 스트리밍이 필요하다.
+   * effort 는 지정했을 때만 보낸다 (모델 기본값 사용).
+   */
+  const effort = env.ai.effort ? { effort: env.ai.effort } : {}
+
   const createWithFallback = () =>
-    anthropic.messages.create({
-      model: env.ai.model,
-      max_tokens: env.ai.maxOutputTokens,
-      system: system + jsonFallbackInstruction(),
-      messages,
-    })
+    anthropic.messages
+      .stream({
+        model: env.ai.model,
+        max_tokens: env.ai.maxOutputTokens,
+        system: system + jsonFallbackInstruction(),
+        messages,
+        ...(env.ai.effort ? { output_config: effort } : {}),
+      })
+      .finalMessage()
 
   let response: Anthropic.Message
   try {
@@ -198,15 +208,18 @@ async function askClaude(
       response = await createWithFallback()
     } else {
       try {
-        response = await anthropic.messages.create({
-          model: env.ai.model,
-          max_tokens: env.ai.maxOutputTokens,
-          system,
-          messages,
-          output_config: {
-            format: { type: 'json_schema', schema: structuredReplySchema },
-          },
-        })
+        response = await anthropic.messages
+          .stream({
+            model: env.ai.model,
+            max_tokens: env.ai.maxOutputTokens,
+            system,
+            messages,
+            output_config: {
+              ...effort,
+              format: { type: 'json_schema', schema: structuredReplySchema },
+            },
+          })
+          .finalMessage()
       } catch (err) {
         if (!isStructuredOutputRejected(err)) throw err
         structuredOutputEnabled = false
@@ -223,6 +236,10 @@ async function askClaude(
   }
 
   if (response.stop_reason === 'max_tokens') {
+    /* thinking 토큰도 max_tokens 에 포함된다 → 한도를 올리거나 ANTHROPIC_EFFORT 를 낮춘다 */
+    console.warn(
+      `[ai] max_tokens(${env.ai.maxOutputTokens}) 에 도달해 응답이 잘렸어요 (model=${env.ai.model}, output_tokens=${response.usage.output_tokens}). ANTHROPIC_MAX_TOKENS 를 올리거나 ANTHROPIC_EFFORT 를 낮추세요.`,
+    )
     throw new HttpError(502, 'AI_TRUNCATED', '일정이 너무 길어 완성하지 못했어요. 기간을 줄여서 다시 요청해 주세요.')
   }
 
