@@ -2,14 +2,43 @@ import type { DepartureSettings } from '../settings/repo.js'
 import type { AiTrip } from './schema.js'
 
 export type DetailLevel = 'brief' | 'normal' | 'detailed'
+export type TravelStyle = 'food' | 'nature' | 'culture' | 'rest'
+export type TravelPace = 'relaxed' | 'normal' | 'packed'
 
-/** 설정 · AI 플래너 응답 (프론트 PlannerSettings 의 일부) */
+/** 설정 · AI 플래너 응답 + 여행 스타일 및 예산 (프론트 PlannerSettings · StyleSettings 의 일부) */
 export interface PlannerPreferences {
   courseCount: 1 | 3 | 5
   detailLevel: DetailLevel
+  /** 비어 있으면 취향 제약 없음 */
+  styles: TravelStyle[]
+  pace: TravelPace
+  /** 1인 하루 예산(원). null 이면 예산 제약 없음 */
+  dailyBudget: { min: number; max: number } | null
 }
 
-export const defaultPlannerPreferences: PlannerPreferences = { courseCount: 3, detailLevel: 'normal' }
+export const defaultPlannerPreferences: PlannerPreferences = {
+  courseCount: 3,
+  detailLevel: 'normal',
+  styles: [],
+  pace: 'normal',
+  dailyBudget: null,
+}
+
+const STYLE_RULES: Record<TravelStyle, string> = {
+  food: '맛집 — 지역 대표 음식·노포·시장 먹거리 위주로 식사와 간식 동선을 짭니다',
+  nature: '자연 — 바다·산·숲길·공원 같은 자연 경관과 산책 위주로 짭니다',
+  culture: '문화 — 유적·박물관·미술관·전통마을·공연 등 역사와 문화 체험 위주로 짭니다',
+  rest: '휴식 — 이동을 줄이고 카페·스파·온천·숙소에서 쉬는 시간을 넉넉히 둡니다',
+}
+
+/** 속도별 하루 활동 수 (첫날·마지막 날의 출발/귀가 이동 포함) */
+const PACE_RULES: Record<TravelPace, { label: string; activities: string; note: string }> = {
+  relaxed: { label: '여유롭게', activities: '3~4개', note: '오전 10시 전후에 시작하고 장소 사이 여유 시간을 둡니다' },
+  normal: { label: '보통', activities: '4~5개', note: '무리 없는 일반적인 동선으로 짭니다' },
+  packed: { label: '알차게', activities: '5~7개', note: '아침 일찍 시작해 저녁 일정까지 촘촘히 채웁니다' },
+}
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 /** 상세도별 길이 규칙. reply · 활동 description · 코스 tagline 에 적용한다. */
 const DETAIL_RULES: Record<DetailLevel, { label: string; reply: string; description: string; tagline: string }> = {
@@ -35,6 +64,34 @@ const DETAIL_RULES: Record<DetailLevel, { label: string; reply: string; descript
 
 const courseBadges = (count: number) =>
   Array.from({ length: count }, (_, i) => String.fromCharCode(65 + i)).join(', ')
+
+/** 여행 스타일 · 속도 · 예산 규칙 (대화에서 다르게 말하면 대화가 우선) */
+function describeStyle({ courseCount, styles, pace, dailyBudget }: PlannerPreferences): string {
+  const lines: string[] = []
+
+  if (styles.length > 0) {
+    const spread =
+      courseCount > 1 && styles.length > 1
+        ? ' 코스가 여러 개이면 선택한 테마를 코스마다 나눠 강조해 코스끼리 성격이 겹치지 않게 합니다.'
+        : ''
+    lines.push(
+      `- 여행 스타일: ${styles.map((s) => STYLE_RULES[s]).join(' / ')}. 장소·식당·활동은 이 테마를 우선해 고릅니다.${spread}`,
+    )
+  }
+
+  const paceRule = PACE_RULES[pace]
+  lines.push(`- 여행 속도: ${paceRule.label}. 각 날 \`activities\` 는 ${paceRule.activities}이며, ${paceRule.note}.`)
+
+  if (dailyBudget) {
+    lines.push(
+      `- 1인 하루 예산: ${won(dailyBudget.min)} ~ ${won(dailyBudget.max)}. 교통·숙박·식비·체험을 모두 합친 1인 비용이 "하루 예산 × 일수(\`nights + 1\`)" 범위에 들어가도록 숙소·식당·교통편의 가격대를 고르고, \`courses[].pricePerPerson\` 과 \`budget\` 합계(인원 전체 기준)도 이 범위에 맞춥니다. 왕복 교통비 때문에 범위를 지키기 어려우면 가장 가까운 값으로 맞추고 \`reply\` 에서 짧게 알려 줍니다.`,
+    )
+  }
+
+  return `## 사용자 여행 스타일 및 예산 설정
+사용자가 설정에 저장한 기본 취향입니다. 대화에서 다르게 요청하면(예: "이번엔 빡빡하게", "예산 신경 쓰지 마") 대화 내용을 우선합니다.
+${lines.join('\n')}`
+}
 
 /** 코스 수 · 설명 상세도 규칙 섹션 */
 function describePreferences({ courseCount, detailLevel }: PlannerPreferences): string {
@@ -65,7 +122,8 @@ function describeOrigin(departure: DepartureSettings | null): string | null {
 /**
  * 시스템 프롬프트. 현재 열려 있는 여행(있다면)을 함께 넘겨 모델이 "수정" 과 "신규 생성" 을 구분할 수 있게 한다.
  * 사용자가 설정에 저장한 기본 출발지가 있으면 출발지 기본값으로 쓰고,
- * 플래너 설정(코스 수 · 설명 상세도)은 응답 규칙보다 우선하는 섹션으로 넣는다.
+ * 플래너 설정(코스 수 · 설명 상세도)은 응답 규칙보다 우선하는 섹션으로,
+ * 여행 스타일·속도·예산은 대화로 덮어쓸 수 있는 기본 취향 섹션으로 넣는다.
  */
 export function buildSystemPrompt(
   currentTrip: AiTrip | null,
@@ -114,7 +172,7 @@ ${JSON.stringify(currentTrip)}
 ## 일정(trip) 작성 규칙
 - 실제로 존재하는 장소·역·노선을 사용하고, 이동 시간과 거리는 현실적으로 추정합니다.
 - \`courses\` 의 개수와 구성은 아래 "사용자 플래너 설정"의 추천 코스 수를 따릅니다. 사용자가 특정 코스를 골랐으면 그 코스 기준으로 \`days\` 를 구성하고 \`selectedCourseBadge\` 와 \`title\` 을 맞춥니다. 처음 만들 때는 A 코스를 기본 선택으로 합니다.
-- \`days\` 는 \`nights + 1\` 개. 각 날은 활동 4~6개를 시간순으로, 이동(kind: move)에는 \`transport\` 와 \`durationMin\` 을 채웁니다. 첫날 첫 활동은 출발지에서의 이동, 마지막 날 마지막 활동은 귀가 이동으로 합니다.
+- \`days\` 는 \`nights + 1\` 개. 각 날의 활동은 아래 "여행 속도" 설정의 개수만큼 시간순으로, 이동(kind: move)에는 \`transport\` 와 \`durationMin\` 을 채웁니다. 첫날 첫 활동은 출발지에서의 이동, 마지막 날 마지막 활동은 귀가 이동으로 합니다.
 - \`route\` 는 그날 장소 간 실제 이동 구간을 시간순으로 넣습니다.
 - \`places\` 는 지도에 찍을 핀입니다. 전체 여행의 주요 장소를 방문 순서(\`order\`)대로 나열하고, \`x\`/\`y\` 는 0~100 사이 값으로 장소들의 대략적인 상대 위치(북쪽이 y 작음, 동쪽이 x 큼)를 반영합니다. 한 여행에 6~10개 정도.
 - \`places[].lat\`/\`lng\` 는 그 장소의 실제 위도·경도(WGS84, 소수 4자리 이상)입니다. 구글지도에 핀을 찍는 데 쓰이므로 아는 한 정확하게 적고, \`name\` 은 지도 검색에 그대로 쓸 수 있도록 공식 명칭(예: '해운대해수욕장', '감천문화마을')으로 적습니다. 같은 장소가 \`route\` 의 from/to 에 나올 때도 \`places[].name\` 과 글자가 정확히 일치해야 합니다.
@@ -125,6 +183,8 @@ ${JSON.stringify(currentTrip)}
 - 날짜 형식: \`startDate\` 는 '2026.11.03', \`endDate\` 는 '11.05', \`days[].date\` 는 '11.03 (화)'. 사용자가 날짜를 말하지 않으면 오늘 기준 2주 뒤 주말부터로 잡습니다.
 
 ${describePreferences(preferences)}
+
+${describeStyle(preferences)}
 
 ${originSection}
 

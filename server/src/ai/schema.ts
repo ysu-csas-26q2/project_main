@@ -192,7 +192,7 @@ const daySchema = obj({
   day: int('1부터 시작하는 일차'),
   date: str("'11.03 (화)' 형식"),
   distanceKm: num('그날 총 이동 거리(km), 소수 1자리'),
-  activities: arr(activitySchema, '시간 순서대로 4~6개'),
+  activities: arr(activitySchema, "시간 순서대로. 개수는 시스템 프롬프트의 '여행 속도'를 따른다"),
   route: arr(routeLegSchema, '그날 장소 간 이동 구간을 시간순으로'),
 })
 

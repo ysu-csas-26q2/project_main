@@ -67,7 +67,7 @@ const errorText = (err: unknown, fallback: string) =>
 export function TripProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth()
   const { showToast } = useToast()
-  const { courseCount, detailLevel } = useSettings().settings.planner
+  const { planner, style } = useSettings().settings
 
   const [trip, setTrip] = useState<Trip | null>(null)
   const [summaries, setSummaries] = useState<TripSummary[]>([])
@@ -241,7 +241,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
       }
 
       aiApi
-        .chat(token, { tripId, text: trimmed, preferences: { courseCount, detailLevel } })
+        .chat(token, {
+          tripId,
+          text: trimmed,
+          preferences: { courseCount: planner.courseCount, detailLevel: planner.detailLevel, ...style },
+        })
         .then(({ tripId: savedTripId, userMessage, message, trip: nextTrip, summary }) => {
           /* 응답 도착 전에 다른 여행으로 옮겼으면 목록만 갱신 */
           const stillHere =
@@ -270,7 +274,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         })
         .finally(() => setIsReplying(false))
     },
-    [isReplying, token, upsertSummary, courseCount, detailLevel],
+    [isReplying, token, upsertSummary, planner, style],
   )
 
   /** 코스 카드 선택 — 선택한 코스 기준으로 AI 에게 일정을 다시 짜 달라고 요청한다. */

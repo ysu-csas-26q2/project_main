@@ -37,14 +37,14 @@ export function DeleteAccountPage() {
     <SettingsPanel
       eyebrow="설정 · 계정 삭제 확인"
       title="계정 삭제"
-      description="계정을 삭제하면 되돌릴 수 없습니다. 삭제 전에 필요한 여행 데이터를 내보내 주세요."
+      description="계정을 삭제하면 되돌릴 수 없습니다. 삭제 전에 필요한 일정은 따로 확인해 두세요."
     >
       <div className="confirm-card confirm-card--danger">
         <p className="confirm-card__note">
-          저장된 여행, 북마크, 추천 기록과 계정 정보가 영구적으로 삭제돼요.
+          저장된 여행 일정과 AI 대화, 북마크, 기본 출발지 설정과 계정 정보가 영구적으로 삭제돼요.
         </p>
         <ul className="confirm-card__list">
-          <li>공유한 링크도 즉시 접근할 수 없게 됩니다.</li>
+          <li>삭제 즉시 로그아웃되며, 이 계정으로 다시 로그인할 수 없어요.</li>
           <li>동일한 이메일로 다시 가입해도 이전 데이터는 복구되지 않아요.</li>
         </ul>
 
@@ -68,7 +68,7 @@ export function DeleteAccountPage() {
         open={open}
         tone="danger"
         title="계정을 영구 삭제할까요?"
-        description="저장된 여행, 북마크, 추천 기록과 계정 정보가 영구적으로 삭제돼요."
+        description="저장된 여행 일정과 AI 대화, 북마크, 기본 출발지 설정과 계정 정보가 영구적으로 삭제돼요."
         confirmLabel="계정 영구 삭제"
         onConfirm={() => void confirm()}
         onClose={() => setOpen(false)}

@@ -30,7 +30,7 @@ interface ChatRequest {
   /** null 이면 새 여행(대화)을 만든다 */
   tripId: string | null
   text: string
-  /** 설정 · AI 플래너 응답. 빠졌거나 값이 이상하면 기본값 */
+  /** 설정 · AI 플래너 응답 + 여행 스타일 및 예산. 빠졌거나 값이 이상하면 기본값 */
   preferences: PlannerPreferences
 }
 
@@ -65,14 +65,31 @@ function parseChatRequest(body: unknown): ChatRequest {
 const COURSE_COUNTS: readonly PlannerPreferences['courseCount'][] = [1, 3, 5]
 const DETAIL_LEVELS: readonly PlannerPreferences['detailLevel'][] = ['brief', 'normal', 'detailed']
 
-/** 설정값은 부가 옵션이라 잘못 와도 400 대신 기본값으로 대체한다. */
+const TRAVEL_STYLES: readonly PlannerPreferences['styles'][number][] = ['food', 'nature', 'culture', 'rest']
+const PACES: readonly PlannerPreferences['pace'][] = ['relaxed', 'normal', 'packed']
+/** 1인 하루 예산 허용 상한(원). 설정 화면 슬라이더(3만~40만)보다 넉넉하게 둔다 */
+const DAILY_BUDGET_LIMIT = 10_000_000
+
+const isBudgetAmount = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= DAILY_BUDGET_LIMIT
+
+/** 설정값은 부가 옵션이라 잘못 와도 400 대신 기본값(제약 없음)으로 대체한다. */
 function parsePreferences(value: unknown): PlannerPreferences {
   const raw = (value ?? {}) as Record<string, unknown>
   const courseCount = COURSE_COUNTS.find((n) => n === raw.courseCount)
   const detailLevel = DETAIL_LEVELS.find((d) => d === raw.detailLevel)
+  const rawStyles: unknown[] = Array.isArray(raw.styles) ? raw.styles : []
+  const pace = PACES.find((p) => p === raw.pace)
+  const { budgetMin, budgetMax } = raw
   return {
     courseCount: courseCount ?? defaultPlannerPreferences.courseCount,
     detailLevel: detailLevel ?? defaultPlannerPreferences.detailLevel,
+    styles: TRAVEL_STYLES.filter((s) => rawStyles.includes(s)),
+    pace: pace ?? defaultPlannerPreferences.pace,
+    dailyBudget:
+      isBudgetAmount(budgetMin) && isBudgetAmount(budgetMax) && budgetMin <= budgetMax
+        ? { min: budgetMin, max: budgetMax }
+        : null,
   }
 }
 
@@ -231,7 +248,8 @@ aiRouter.get('/health', async (_req, res, next) => {
 
 /**
  * POST /api/ai/chat
- * body: { tripId: string | null, text: string, preferences?: { courseCount, detailLevel } }
+ * body: { tripId: string | null, text: string,
+ *         preferences?: { courseCount, detailLevel, styles, pace, budgetMin, budgetMax } }
  * → { tripId, userMessage, message, trip: Trip | null, summary }
  *
  * 대화 이력과 현재 일정은 DB 에서 읽고, 사용자 메시지·AI 응답·바뀐 일정을 모두 저장한다.
@@ -254,7 +272,7 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
     /* 2. 사용자 메시지 저장 (AI 가 실패해도 무엇을 물었는지는 남긴다) */
     const userMessage = await insertMessage(row.id, { role: 'user', text: input.text })
 
-    /* 3. 최근 이력 + 사용자 기본 출발지 + 플래너 설정으로 Claude 호출 */
+    /* 3. 최근 이력 + 사용자 기본 출발지 + 플래너·여행 스타일 설정으로 Claude 호출 */
     const [recent, departure] = await Promise.all([recentMessages(row.id), findDeparture(userId)])
     const history = recent.map((m) => ({ role: m.role, text: m.text }))
     const structured = await askClaude(anthropic, currentTrip, history, departure, input.preferences)
