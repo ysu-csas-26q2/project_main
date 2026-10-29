@@ -101,18 +101,6 @@ export interface AiChecklistItem {
   text: string
 }
 
-export interface AiTrainInfo {
-  fromStation: string
-  departure: string
-  toStation: string
-  arrival: string
-  duration: string
-  trainNo: string
-  status: string
-  transfer: string
-  transferDetail: string
-}
-
 export interface AiTrip {
   destination: string
   title: string
@@ -126,7 +114,6 @@ export interface AiTrip {
   places: AiPlace[]
   budget: AiBudgetLine[]
   checklist: AiChecklistItem[]
-  train: AiTrainInfo
   totalDistanceKm: number
   totalMoveMinutes: number
 }
@@ -219,18 +206,6 @@ const checklistItemSchema = obj({
   text: str('짧은 안내 문구'),
 })
 
-const trainSchema = obj({
-  fromStation: str('출발역/터미널/공항'),
-  departure: str("'08:00'"),
-  toStation: str('도착역/터미널/공항'),
-  arrival: str("'10:18'"),
-  duration: str("'2시간 18분'"),
-  trainNo: str("교통편 이름. 예: 'KTX 101호 직통', '프리미엄 고속버스'"),
-  status: str("'예매 필요', '정상 운행' 등 한 줄 상태"),
-  transfer: str("도착 후 환승 안내 제목. 예: '환승: 지하철 1호선'"),
-  transferDetail: str('환승 상세. 소요 시간·요금 포함'),
-})
-
 const tripSchema = obj({
   destination: str("목적지 지역 이름. 예: '부산', '경주'"),
   title: str('여행 제목. 선택된 코스의 tagline 과 같게'),
@@ -244,7 +219,6 @@ const tripSchema = obj({
   places: arr(placeSchema, '모든 일차의 주요 장소를 방문 순서대로'),
   budget: arr(budgetLineSchema, '예산 항목 3~5개'),
   checklist: arr(checklistItemSchema, '체크리스트 3~5개'),
-  train: trainSchema,
   totalDistanceKm: num('days.distanceKm 의 합'),
   totalMoveMinutes: int('모든 route.durationMin 의 합'),
 })

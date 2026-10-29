@@ -113,18 +113,6 @@ export interface ChecklistItem {
   text: string
 }
 
-export interface TrainInfo {
-  fromStation: string
-  departure: string
-  toStation: string
-  arrival: string
-  duration: string
-  trainNo: string
-  status: string
-  transfer: string
-  transferDetail: string
-}
-
 export interface Trip {
   id: string
   destination: string
@@ -139,7 +127,6 @@ export interface Trip {
   budget: BudgetLine[]
   travelerCount: number
   checklist: ChecklistItem[]
-  train: TrainInfo
   totalDistanceKm: number
   totalMoveMinutes: number
 }

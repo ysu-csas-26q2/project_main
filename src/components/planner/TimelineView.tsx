@@ -5,7 +5,6 @@ import { ChecklistCard } from './ChecklistCard'
 import { CourseCards } from './CourseCards'
 import { DayTabs } from './DayTabs'
 import { Timeline } from './Timeline'
-import { TrainCard } from './TrainCard'
 import { TripHeader } from './TripHeader'
 import { useActiveTrip, type PlannerView } from '@/context/TripContext'
 import './TimelineView.css'
@@ -28,8 +27,6 @@ export function TimelineView() {
           selectedId={trip.courseId}
           onSelect={selectCourse}
         />
-
-        <TrainCard train={trip.train} />
 
         <div className="timeline-view__days">
           <DayTabs

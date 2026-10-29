@@ -63,7 +63,6 @@ export interface ClientTrip {
   budget: { id: string; icon: string; label: string; amount: number }[]
   travelerCount: number
   checklist: { id: string; icon: string; category: string; text: string }[]
-  train: AiTrip['train']
   totalDistanceKm: number
   totalMoveMinutes: number
 }
@@ -211,7 +210,6 @@ export function toClientTrip(ai: AiTrip, previousId?: string): ClientTrip {
     budget: ai.budget.map((b, i) => ({ id: `b${i + 1}`, ...b, amount: Math.round(b.amount) })),
     travelerCount: ai.travelerCount,
     checklist: ai.checklist.map((c, i) => ({ id: `c${i + 1}`, ...c })),
-    train: ai.train,
     totalDistanceKm,
     totalMoveMinutes,
   }
@@ -268,7 +266,6 @@ export function toAiTrip(trip: ClientTrip): AiTrip {
     })),
     budget: trip.budget.map(({ icon, label, amount }) => ({ icon, label, amount })),
     checklist: trip.checklist.map(({ icon, category, text }) => ({ icon, category, text })),
-    train: trip.train,
     totalDistanceKm: trip.totalDistanceKm,
     totalMoveMinutes: trip.totalMoveMinutes,
   }
