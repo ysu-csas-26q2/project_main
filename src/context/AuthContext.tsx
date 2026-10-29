@@ -25,6 +25,7 @@ interface AuthContextValue {
   login: (email: string, password: string, options?: { remember?: boolean }) => Promise<void>
   signup: (name: string, email: string, password: string) => Promise<void>
   logout: () => void
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   deleteAccount: () => Promise<void>
   updateProfile: (patch: Partial<Pick<User, 'name' | 'email'>>) => void
 }
@@ -132,6 +133,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null)
   }, [])
 
+  const changePassword = useCallback<AuthContextValue['changePassword']>(
+    async (currentPassword, newPassword) => {
+      if (!session) throw new Error('로그인이 필요해요.')
+      await authApi.changePassword(session.token, { currentPassword, newPassword })
+    },
+    [session],
+  )
+
   const deleteAccount = useCallback(async () => {
     if (session) await authApi.deleteAccount(session.token)
     clearStoredSession()
@@ -156,10 +165,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       signup,
       logout,
+      changePassword,
       deleteAccount,
       updateProfile,
     }),
-    [session, isRestoring, login, signup, logout, deleteAccount, updateProfile],
+    [session, isRestoring, login, signup, logout, changePassword, deleteAccount, updateProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

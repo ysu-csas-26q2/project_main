@@ -15,6 +15,9 @@ export const authApi = {
 
   me: (token: string) => apiFetch<{ user: User }>('/api/auth/me', { token }),
 
+  changePassword: (token: string, input: { currentPassword: string; newPassword: string }) =>
+    apiFetch<void>('/api/auth/password', { method: 'PUT', body: input, token }),
+
   deleteAccount: (token: string) =>
     apiFetch<void>('/api/auth/me', { method: 'DELETE', token }),
 }

@@ -5,7 +5,7 @@ import { Router, type RequestHandler } from 'express'
 import { pool, type UserRow } from './db.js'
 import { env } from './env.js'
 import { HttpError } from './errors.js'
-import { parseLogin, parseSignup } from './validation.js'
+import { parseLogin, parsePasswordChange, parseSignup } from './validation.js'
 
 const BCRYPT_ROUNDS = 12
 
@@ -117,6 +117,26 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
     const user = await findUserById(req.userId!)
     if (!user) throw new HttpError(401, 'UNAUTHORIZED', '계정을 찾을 수 없어요. 다시 로그인해 주세요.')
     res.json({ user: toPublicUser(user) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+/** PUT /api/auth/password  { currentPassword, newPassword } → 204 */
+authRouter.put('/password', requireAuth, async (req, res, next) => {
+  try {
+    const input = parsePasswordChange(req.body)
+    const user = await findUserById(req.userId!)
+    if (!user) throw new HttpError(401, 'UNAUTHORIZED', '계정을 찾을 수 없어요. 다시 로그인해 주세요.')
+
+    // 401 은 프론트에서 세션 만료로 다루므로, 틀린 현재 비밀번호는 400 + 입력칸 에러로 돌려준다.
+    if (!(await bcrypt.compare(input.currentPassword, user.password_hash))) {
+      throw new HttpError(400, 'INVALID_PASSWORD', '현재 비밀번호가 올바르지 않아요.', 'current')
+    }
+
+    const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS)
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, user.id])
+    res.status(204).end()
   } catch (err) {
     next(err)
   }

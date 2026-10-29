@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { SettingRow, Switch, TextField } from '@/components/ui'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { useSettingsDraft } from '@/hooks/useSettingsDraft'
+import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
+import { isApiError } from '@/lib/api'
 import {
   hasErrors,
   validatePasswordChange,
@@ -15,22 +17,39 @@ const emptyForm = { current: '', next: '', confirm: '' }
 export function SecurityPage() {
   const { draft, update, dirty, save, cancel } = useSettingsDraft('security')
   const { showToast } = useToast()
+  const { changePassword } = useAuth()
 
   const [form, setForm] = useState(emptyForm)
   const [errors, setErrors] = useState<FieldErrors>({})
 
+  const [submitting, setSubmitting] = useState(false)
+
   const formTouched = Object.values(form).some(Boolean)
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (submitting) return
     if (formTouched) {
       const nextErrors = validatePasswordChange(form.current, form.next, form.confirm)
       setErrors(nextErrors)
       if (hasErrors(nextErrors)) return
+
+      setSubmitting(true)
+      try {
+        await changePassword(form.current, form.next)
+      } catch (err) {
+        if (isApiError(err) && err.field) {
+          setErrors({ [err.field]: err.message })
+        } else {
+          showToast(err instanceof Error ? err.message : '비밀번호를 변경하지 못했어요.', 'danger')
+        }
+        return
+      } finally {
+        setSubmitting(false)
+      }
       setForm(emptyForm)
       showToast('비밀번호를 변경했어요.', 'success')
     }
     if (dirty) save()
-    else if (formTouched) showToast('변경 사항을 저장했어요.', 'success')
   }
 
   const handleCancel = () => {
@@ -45,8 +64,9 @@ export function SecurityPage() {
       title="보안 및 비밀번호"
       description="안전한 비밀번호와 2단계 인증으로 계정을 보호하세요."
       actions={{
-        dirty: dirty || formTouched,
-        onSave: handleSave,
+        /* 요청 중에는 저장·취소 버튼을 잠가 중복 제출을 막는다 */
+        dirty: (dirty || formTouched) && !submitting,
+        onSave: () => void handleSave(),
         onCancel: handleCancel,
       }}
     >
