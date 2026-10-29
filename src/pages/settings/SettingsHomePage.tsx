@@ -22,13 +22,7 @@ export function SettingsHomePage() {
     { to: '/settings/departure', label: '기본 출발지 및 교통', value: summary.departure },
     { to: '/settings/style', label: '여행 스타일 및 예산', value: summary.style },
     { to: '/settings/planner', label: 'AI 플래너 응답', value: summary.planner },
-    {
-      to: '/settings/notifications',
-      label: '알림',
-      value: `${summary.notification} · ${summary.notificationTime}`,
-    },
     { to: '/settings/appearance', label: '외관 및 접근성', value: summary.appearance },
-    { to: '/settings/privacy', label: '개인정보 및 데이터', value: summary.privacy },
     { to: '/settings/security', label: '보안 및 비밀번호', value: summary.security },
   ]
 

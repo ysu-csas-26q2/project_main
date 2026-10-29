@@ -97,9 +97,7 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
 | `/settings/departure` | 기본 출발지 및 교통 |
 | `/settings/style` | 여행 스타일 및 예산 |
 | `/settings/planner` | AI 플래너 응답 |
-| `/settings/notifications` | 알림 |
 | `/settings/appearance` | 외관 및 접근성 |
-| `/settings/privacy` | 개인정보 및 데이터 |
 | `/settings/security` | 보안 및 비밀번호 |
 | `/settings/logout` | 로그아웃 확인 |
 | `/settings/delete-account` | 계정 삭제 확인 |

@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { SettingRow, Switch, TextField } from '@/components/ui'
+import { SettingRow, TextField } from '@/components/ui'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
-import { useSettingsDraft } from '@/hooks/useSettingsDraft'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { isApiError } from '@/lib/api'
@@ -15,7 +14,6 @@ const emptyForm = { current: '', next: '', confirm: '' }
 
 /** 설정 · 보안 및 비밀번호 */
 export function SecurityPage() {
-  const { draft, update, dirty, save, cancel } = useSettingsDraft('security')
   const { showToast } = useToast()
   const { changePassword } = useAuth()
 
@@ -27,45 +25,41 @@ export function SecurityPage() {
   const formTouched = Object.values(form).some(Boolean)
 
   const handleSave = async () => {
-    if (submitting) return
-    if (formTouched) {
-      const nextErrors = validatePasswordChange(form.current, form.next, form.confirm)
-      setErrors(nextErrors)
-      if (hasErrors(nextErrors)) return
+    if (submitting || !formTouched) return
+    const nextErrors = validatePasswordChange(form.current, form.next, form.confirm)
+    setErrors(nextErrors)
+    if (hasErrors(nextErrors)) return
 
-      setSubmitting(true)
-      try {
-        await changePassword(form.current, form.next)
-      } catch (err) {
-        if (isApiError(err) && err.field) {
-          setErrors({ [err.field]: err.message })
-        } else {
-          showToast(err instanceof Error ? err.message : '비밀번호를 변경하지 못했어요.', 'danger')
-        }
-        return
-      } finally {
-        setSubmitting(false)
+    setSubmitting(true)
+    try {
+      await changePassword(form.current, form.next)
+    } catch (err) {
+      if (isApiError(err) && err.field) {
+        setErrors({ [err.field]: err.message })
+      } else {
+        showToast(err instanceof Error ? err.message : '비밀번호를 변경하지 못했어요.', 'danger')
       }
-      setForm(emptyForm)
-      showToast('비밀번호를 변경했어요.', 'success')
+      return
+    } finally {
+      setSubmitting(false)
     }
-    if (dirty) save()
+    setForm(emptyForm)
+    showToast('비밀번호를 변경했어요.', 'success')
   }
 
   const handleCancel = () => {
     setForm(emptyForm)
     setErrors({})
-    cancel()
   }
 
   return (
     <SettingsPanel
       eyebrow="설정 · 보안 및 비밀번호"
       title="보안 및 비밀번호"
-      description="안전한 비밀번호와 2단계 인증으로 계정을 보호하세요."
+      description="안전한 비밀번호로 계정을 보호하세요."
       actions={{
         /* 요청 중에는 저장·취소 버튼을 잠가 중복 제출을 막는다 */
-        dirty: (dirty || formTouched) && !submitting,
+        dirty: formTouched && !submitting,
         onSave: () => void handleSave(),
         onCancel: handleCancel,
       }}
@@ -105,18 +99,6 @@ export function SecurityPage() {
                 onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
               />
             </div>
-          }
-        />
-
-        <SettingRow
-          label="2단계 인증"
-          description="로그인 시 인증 코드를 확인해요."
-          control={
-            <Switch
-              label="2단계 인증"
-              checked={draft.twoFactor}
-              onChange={(twoFactor) => update({ twoFactor })}
-            />
           }
         />
       </div>

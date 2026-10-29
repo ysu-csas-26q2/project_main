@@ -3,7 +3,7 @@ import { Button } from '@/components/ui'
 import './SettingsPanel.css'
 
 export interface SettingsPanelProps {
-  /** "설정 · 알림" 형태의 상단 라벨 */
+  /** "설정 · 외관 및 접근성" 형태의 상단 라벨 */
   eyebrow: string
   title: string
   description: string

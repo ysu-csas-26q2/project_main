@@ -9,8 +9,6 @@ import { AppearancePage } from '@/pages/settings/AppearancePage'
 import { DeleteAccountPage } from '@/pages/settings/DeleteAccountPage'
 import { DeparturePage } from '@/pages/settings/DeparturePage'
 import { LogoutPage } from '@/pages/settings/LogoutPage'
-import { NotificationsPage } from '@/pages/settings/NotificationsPage'
-import { PrivacyPage } from '@/pages/settings/PrivacyPage'
 import { SecurityPage } from '@/pages/settings/SecurityPage'
 import { SettingsHomePage } from '@/pages/settings/SettingsHomePage'
 import { TravelStylePage } from '@/pages/settings/TravelStylePage'
@@ -37,9 +35,7 @@ export function AppRoutes() {
           <Route path="departure" element={<DeparturePage />} />
           <Route path="style" element={<TravelStylePage />} />
           <Route path="planner" element={<AiPlannerPage />} />
-          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="appearance" element={<AppearancePage />} />
-          <Route path="privacy" element={<PrivacyPage />} />
           <Route path="security" element={<SecurityPage />} />
           <Route path="logout" element={<LogoutPage />} />
           <Route path="delete-account" element={<DeleteAccountPage />} />

@@ -16,15 +16,6 @@ export function formatDuration(minutes: number) {
   return `${h}시간 ${String(m).padStart(2, '0')}분`
 }
 
-/** "09:00" → "오전 9:00" */
-export function formatTimeKo(time: string) {
-  const [hStr, mStr] = time.split(':')
-  const hour = Number(hStr)
-  const meridiem = hour < 12 ? '오전' : '오후'
-  const displayHour = hour % 12 === 0 ? 12 : hour % 12
-  return `${meridiem} ${displayHour}:${mStr}`
-}
-
 /** 파일명으로 쓸 수 없는 문자를 제거 */
 export const sanitizeFileName = (name: string) =>
   name.replace(/[\\/:*?"<>|]/g, '').trim()

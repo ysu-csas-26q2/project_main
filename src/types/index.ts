@@ -171,8 +171,6 @@ export type FontSizePreference = 'small' | 'medium' | 'large'
 export type TravelPace = 'relaxed' | 'normal' | 'packed'
 export type TravelStyle = 'food' | 'nature' | 'culture' | 'rest'
 export type DetailLevel = 'brief' | 'normal' | 'detailed'
-export type LocationPermission = 'while-using' | 'ask' | 'deny'
-export type HistoryRetention = '30d' | '90d' | 'forever'
 
 /** 주소 검색(카카오 우편번호) 또는 Google Places 로 고른 장소의 상세 정보 */
 export interface PlaceLocation {
@@ -210,39 +208,17 @@ export interface PlannerSettings {
   includeRouteInfo: boolean
 }
 
-export interface NotificationSettings {
-  schedule: boolean
-  recommendation: boolean
-  security: boolean
-  /** 출발 며칠 전 */
-  leadDays: number
-  /** "09:00" */
-  time: string
-}
-
 export interface AppearanceSettings {
   theme: ThemePreference
   fontSize: FontSizePreference
   highContrast: boolean
 }
 
-export interface PrivacySettings {
-  locationPermission: LocationPermission
-  historyRetention: HistoryRetention
-}
-
-export interface SecuritySettings {
-  twoFactor: boolean
-}
-
 export interface Settings {
   departure: DepartureSettings
   style: StyleSettings
   planner: PlannerSettings
-  notification: NotificationSettings
   appearance: AppearanceSettings
-  privacy: PrivacySettings
-  security: SecuritySettings
 }
 
 /* ----------------------------- 공유 ----------------------------- */
