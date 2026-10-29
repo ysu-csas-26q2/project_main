@@ -19,7 +19,7 @@ import { geocodePlaces } from '../maps/geocode.js'
 import { findDeparture, type DepartureSettings } from '../settings/repo.js'
 import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
-import { buildSystemPrompt } from './prompt.js'
+import { buildSystemPrompt, defaultPlannerPreferences, type PlannerPreferences } from './prompt.js'
 import { structuredReplySchema, type AiStructuredReply } from './schema.js'
 
 const MAX_MESSAGE_CHARS = 2000
@@ -30,6 +30,8 @@ interface ChatRequest {
   /** null 이면 새 여행(대화)을 만든다 */
   tripId: string | null
   text: string
+  /** 설정 · AI 플래너 응답. 빠졌거나 값이 이상하면 기본값 */
+  preferences: PlannerPreferences
 }
 
 /** 프론트로 내려보내는 응답 (src/lib/aiApi.ts 의 AiChatResponse 와 동일) */
@@ -57,7 +59,21 @@ function parseChatRequest(body: unknown): ChatRequest {
         : undefined
   if (tripId === undefined) throw new HttpError(400, 'VALIDATION', 'tripId 형식이 올바르지 않아요.')
 
-  return { tripId, text: text.slice(0, MAX_MESSAGE_CHARS) }
+  return { tripId, text: text.slice(0, MAX_MESSAGE_CHARS), preferences: parsePreferences(raw.preferences) }
+}
+
+const COURSE_COUNTS: readonly PlannerPreferences['courseCount'][] = [1, 3, 5]
+const DETAIL_LEVELS: readonly PlannerPreferences['detailLevel'][] = ['brief', 'normal', 'detailed']
+
+/** 설정값은 부가 옵션이라 잘못 와도 400 대신 기본값으로 대체한다. */
+function parsePreferences(value: unknown): PlannerPreferences {
+  const raw = (value ?? {}) as Record<string, unknown>
+  const courseCount = COURSE_COUNTS.find((n) => n === raw.courseCount)
+  const detailLevel = DETAIL_LEVELS.find((d) => d === raw.detailLevel)
+  return {
+    courseCount: courseCount ?? defaultPlannerPreferences.courseCount,
+    detailLevel: detailLevel ?? defaultPlannerPreferences.detailLevel,
+  }
 }
 
 /** ```json ... ``` 코드펜스나 앞뒤 설명이 붙어 있어도 첫 JSON 객체만 뽑아낸다 (폴백 경로용). */
@@ -146,8 +162,9 @@ async function askClaude(
   currentTrip: ClientTrip | null,
   history: { role: 'user' | 'ai'; text: string }[],
   departure: DepartureSettings | null,
+  preferences: PlannerPreferences,
 ): Promise<AiStructuredReply> {
-  const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date(), departure)
+  const system = buildSystemPrompt(currentTrip ? toAiTrip(currentTrip) : null, new Date(), departure, preferences)
   const messages = toAnthropicMessages(history)
 
   const createWithFallback = () =>
@@ -214,7 +231,7 @@ aiRouter.get('/health', async (_req, res, next) => {
 
 /**
  * POST /api/ai/chat
- * body: { tripId: string | null, text: string }
+ * body: { tripId: string | null, text: string, preferences?: { courseCount, detailLevel } }
  * → { tripId, userMessage, message, trip: Trip | null, summary }
  *
  * 대화 이력과 현재 일정은 DB 에서 읽고, 사용자 메시지·AI 응답·바뀐 일정을 모두 저장한다.
@@ -237,10 +254,10 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
     /* 2. 사용자 메시지 저장 (AI 가 실패해도 무엇을 물었는지는 남긴다) */
     const userMessage = await insertMessage(row.id, { role: 'user', text: input.text })
 
-    /* 3. 최근 이력 + 사용자 기본 출발지로 Claude 호출 */
+    /* 3. 최근 이력 + 사용자 기본 출발지 + 플래너 설정으로 Claude 호출 */
     const [recent, departure] = await Promise.all([recentMessages(row.id), findDeparture(userId)])
     const history = recent.map((m) => ({ role: m.role, text: m.text }))
-    const structured = await askClaude(anthropic, currentTrip, history, departure)
+    const structured = await askClaude(anthropic, currentTrip, history, departure, input.preferences)
 
     /* 4. 장소 좌표 보정 (Google Places/Geocoding) 후 저장 — 키가 없으면 AI 추정값 유지 */
     let trip = structured.trip ? toClientTrip(structured.trip, row.id) : null

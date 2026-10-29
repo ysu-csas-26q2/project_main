@@ -163,7 +163,7 @@ const arr = (items: Record<string, unknown>, description?: string) => ({
 const TRANSPORT_DESC = `이동 수단. 다음 중 하나: ${TRANSPORT_MODES.join(', ')}`
 
 const courseSchema = obj({
-  badge: str("코스 라벨. 'A', 'B', 'C' 순서로 한 글자 대문자"),
+  badge: str("코스 라벨. 'A' 부터 알파벳 순서로 한 글자 대문자"),
   name: str("코스 이름. 예: '힐링 & 여유'"),
   tagline: str('코스를 한 문장으로 설명하는 부제'),
   highlights: arr(str(), '대표 장소 2~4개'),
@@ -175,7 +175,7 @@ const activitySchema = obj({
   kind: str(`활동 종류. 다음 중 하나: ${ACTIVITY_KINDS.join(', ')}`),
   label: str("타임라인 소제목. 예: '점심', '도착 · 오전', 'KTX 이동'"),
   title: str('활동 제목'),
-  description: str("한 줄 설명. 없으면 빈 문자열 ''"),
+  description: str("활동 설명. 길이는 시스템 프롬프트의 '설명 상세도'를 따른다. 없으면 빈 문자열 ''"),
   transport: str(`${TRANSPORT_DESC}. 이동(move)이 아니면 빈 문자열 ''`),
   durationMin: int('이동/활동 소요 시간(분). 없으면 0'),
 })
@@ -235,7 +235,7 @@ const tripSchema = obj({
   destination: str("목적지 지역 이름. 예: '부산', '경주'"),
   title: str('여행 제목. 선택된 코스의 tagline 과 같게'),
   selectedCourseBadge: str('현재 선택된 코스의 badge'),
-  courses: arr(courseSchema, '코스 후보 3개 (A, B, C)'),
+  courses: arr(courseSchema, "코스 후보. 개수는 시스템 프롬프트의 '추천 코스 수'를 따른다"),
   startDate: str("'2026.11.03' 형식"),
   endDate: str("'11.05' 형식 (연도 생략)"),
   nights: int('숙박 일수. 당일치기는 0'),
@@ -250,7 +250,7 @@ const tripSchema = obj({
 })
 
 export const structuredReplySchema = obj({
-  reply: str('사용자에게 보여줄 답변. 한국어, 존댓말, 2~3문장 이내'),
+  reply: str("사용자에게 보여줄 답변. 한국어, 존댓말. 길이는 시스템 프롬프트의 '설명 상세도'를 따른다"),
   hint: str("💡 로 표시할 다음 행동 힌트. 없으면 빈 문자열 ''"),
   confirmation: str("일정을 바꿨을 때 '2일차 점심 자갈치시장 수정 완료' 같은 확인 문구. 없으면 빈 문자열 ''"),
   tripAction: str("일정을 새로 만들거나 수정했으면 'replace', 단순 대화/질문 응답이면 'none'"),

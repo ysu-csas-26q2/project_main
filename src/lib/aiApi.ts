@@ -1,10 +1,12 @@
-import type { ChatMessage, Trip, TripSummary } from '@/types'
+import type { ChatMessage, PlannerSettings, Trip, TripSummary } from '@/types'
 import { apiFetch } from './api'
 
 export interface AiChatRequest {
   /** 이어갈 여행(대화). null 이면 서버가 새 여행을 만든다 */
   tripId: string | null
   text: string
+  /** 설정 · AI 플래너 응답 — 서버가 시스템 프롬프트에 반영한다 */
+  preferences: Pick<PlannerSettings, 'courseCount' | 'detailLevel'>
 }
 
 export interface AiChatResponse {

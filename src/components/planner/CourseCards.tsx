@@ -10,7 +10,7 @@ export interface CourseCardsProps {
   compact?: boolean
 }
 
-/** A / B / C 코스 후보 카드 */
+/** 코스 후보 카드 (개수는 설정 · 추천 코스 수를 따른다: 1 / 3 / 5개) */
 export function CourseCards({
   courses,
   selectedId,
