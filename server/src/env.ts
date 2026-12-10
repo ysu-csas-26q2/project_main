@@ -8,6 +8,28 @@ function required(name: string): string {
   return value
 }
 
+/** JWT 서명 키. 예시값이나 짧은 값으로는 토큰을 위조당할 수 있으므로 기동을 막는다. */
+function jwtSecret(): string {
+  const secret = required('JWT_SECRET')
+  if (secret === 'change-me' || secret.length < 32) {
+    throw new Error('JWT_SECRET 이 너무 짧거나 예시값이에요. `openssl rand -hex 32` 로 만든 32자 이상의 값을 넣어 주세요.')
+  }
+  return secret
+}
+
+/**
+ * Nginx 등 리버스 프록시 뒤에 둘 때 X-Forwarded-For 를 믿을 프록시 홉 수.
+ * 설정하지 않으면 rate limit 이 모든 사용자를 프록시 IP 하나로 보거나, 반대로 헤더 위조에 속는다.
+ */
+function trustProxy(): number | false {
+  const v = process.env.TRUST_PROXY?.trim()
+  if (!v || v === '0' || v.toLowerCase() === 'false') return false
+  const n = Number(v)
+  if (Number.isInteger(n) && n > 0) return n
+  console.warn(`[env] TRUST_PROXY=${v} 는 알 수 없는 값이라 무시해요. (프록시 홉 수, 예: 1)`)
+  return false
+}
+
 const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 type Effort = (typeof EFFORT_LEVELS)[number]
 
@@ -22,6 +44,7 @@ function parseEffort(value: string | undefined): Effort | undefined {
 
 export const env = {
   port: Number(process.env.PORT ?? 4000),
+  trustProxy: trustProxy(),
   corsOrigins: (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
     .split(',')
     .map((origin) => origin.trim())
@@ -34,7 +57,7 @@ export const env = {
     database: required('DB_NAME'),
   },
   jwt: {
-    secret: required('JWT_SECRET'),
+    secret: jwtSecret(),
     expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   },
   ai: {

@@ -57,7 +57,7 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
 | `PUT` | `/api/trips/:id/course` | `{ courseId }` → `{ trip: Trip \| null, summary }` · 이미 만든 코스면 저장본으로 전환, 없으면 `trip: null` |
 | `DELETE` | `/api/trips/:id` | 여행 + 대화 삭제 → `204` |
 | `POST` | `/api/ai/chat` | `{ tripId: string \| null, text }` → `{ tripId, userMessage, message, trip: Trip \| null, summary }` |
-| `GET` | `/api/ai/health` | 키·모델 점검 → `{ ok, configured, model, error? }` (로그인 불필요, 토큰 소모 없음) |
+| `GET` | `/api/ai/health` | 키·모델 점검 → `{ ok, configured }` (로그인 불필요, 60초 캐시, 상세 원인은 서버 로그) |
 
 에러 응답은 항상 `{ code, message, field? }` 형태이며, `field` 가 있으면 프론트가 해당 입력칸 아래에 메시지를 표시합니다.
 

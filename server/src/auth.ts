@@ -5,6 +5,7 @@ import { Router, type RequestHandler } from 'express'
 import { pool, type UserRow } from './db.js'
 import { env } from './env.js'
 import { HttpError } from './errors.js'
+import { authLimiter } from './rateLimit.js'
 import { parseLogin, parsePasswordChange, parseSignup } from './validation.js'
 
 const BCRYPT_ROUNDS = 12
@@ -26,6 +27,7 @@ const toPublicUser = (row: UserRow): PublicUser => ({
 
 const signToken = (userId: string) =>
   jwt.sign({ sub: userId }, env.jwt.secret, {
+    algorithm: 'HS256',
     expiresIn: env.jwt.expiresIn as jwt.SignOptions['expiresIn'],
   })
 
@@ -46,7 +48,7 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   if (!token) return next(new HttpError(401, 'UNAUTHORIZED', '로그인이 필요해요.'))
 
   try {
-    const payload = jwt.verify(token, env.jwt.secret)
+    const payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] })
     if (typeof payload === 'string' || typeof payload.sub !== 'string') {
       throw new Error('invalid payload')
     }
@@ -60,7 +62,7 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
 export const authRouter = Router()
 
 /** POST /api/auth/signup  { name, email, password } → { token, user } */
-authRouter.post('/signup', async (req, res, next) => {
+authRouter.post('/signup', authLimiter, async (req, res, next) => {
   try {
     const input = parseSignup(req.body)
 
@@ -94,7 +96,7 @@ authRouter.post('/signup', async (req, res, next) => {
 })
 
 /** POST /api/auth/login  { email, password } → { token, user } */
-authRouter.post('/login', async (req, res, next) => {
+authRouter.post('/login', authLimiter, async (req, res, next) => {
   try {
     const input = parseLogin(req.body)
     const user = await findUserByEmail(input.email)
@@ -123,7 +125,7 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
 })
 
 /** PUT /api/auth/password  { currentPassword, newPassword } → 204 */
-authRouter.put('/password', requireAuth, async (req, res, next) => {
+authRouter.put('/password', authLimiter, requireAuth, async (req, res, next) => {
   try {
     const input = parsePasswordChange(req.body)
     const user = await findUserById(req.userId!)

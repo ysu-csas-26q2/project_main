@@ -26,7 +26,7 @@ export function describeApiError(err: APIError): { status: number | undefined; m
 
 /**
  * Anthropic 에러 → 클라이언트에 보여줄 HttpError.
- * 원인 파악이 되도록 400/403 은 Anthropic 이 준 메시지를 함께 내려준다.
+ * 상세 원인(Anthropic 메시지·모델명)은 서버 로그에만 남기고 클라이언트에는 일반 문구만 내려준다.
  */
 export function toHttpError(err: APIError): HttpError {
   const { status, message } = describeApiError(err)
@@ -42,17 +42,17 @@ export function toHttpError(err: APIError): HttpError {
 
   switch (status) {
     case 401:
-      return new HttpError(503, 'AI_UNAVAILABLE', 'AI 서비스 인증에 실패했어요. ANTHROPIC_API_KEY 를 확인해 주세요.')
+      return new HttpError(503, 'AI_UNAVAILABLE', 'AI 서비스를 사용할 수 없어요. 관리자에게 문의해 주세요.')
     case 403:
-      return new HttpError(503, 'AI_FORBIDDEN', `AI 서비스 접근이 거부됐어요: ${message}`)
+      return new HttpError(503, 'AI_FORBIDDEN', 'AI 서비스 접근이 거부됐어요. 관리자에게 문의해 주세요.')
     case 404:
       return new HttpError(
         503,
         'AI_MODEL_NOT_FOUND',
-        `설정된 AI 모델(${env.ai.model})을 사용할 수 없어요. ANTHROPIC_MODEL 을 확인해 주세요.`,
+        'AI 모델을 사용할 수 없어요. 관리자에게 문의해 주세요.',
       )
     case 400:
-      return new HttpError(502, 'AI_BAD_REQUEST', `AI 요청이 거부됐어요: ${message}`)
+      return new HttpError(502, 'AI_BAD_REQUEST', 'AI 요청이 거부됐어요. 잠시 후 다시 시도해 주세요.')
     case 429:
     case 529:
       return new HttpError(503, 'AI_BUSY', 'AI 서비스가 혼잡해요. 잠시 후 다시 시도해 주세요.')

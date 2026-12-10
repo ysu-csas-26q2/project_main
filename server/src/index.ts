@@ -1,18 +1,23 @@
 import cors from 'cors'
 import express from 'express'
+import helmet from 'helmet'
 import { checkAiConfig } from './ai/client.js'
 import { aiRouter } from './ai/router.js'
 import { authRouter } from './auth.js'
 import { ensureSchema, pool } from './db.js'
 import { env } from './env.js'
 import { errorHandler } from './errors.js'
+import { apiLimiter } from './rateLimit.js'
 import { settingsRouter } from './settings/router.js'
 import { tripsRouter } from './trips/router.js'
 
 const app = express()
 
 app.disable('x-powered-by')
+app.set('trust proxy', env.trustProxy)
+app.use(helmet())
 app.use(cors({ origin: env.corsOrigins }))
+app.use('/api', apiLimiter)
 app.use(express.json({ limit: '64kb' }))
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))

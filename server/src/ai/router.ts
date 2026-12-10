@@ -17,6 +17,7 @@ import {
 } from '../trips/repo.js'
 import { geocodePlaces } from '../maps/geocode.js'
 import { findDeparture, type DepartureSettings } from '../settings/repo.js'
+import { aiLimiter } from '../rateLimit.js'
 import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
 import { buildSystemPrompt, defaultPlannerPreferences, type PlannerPreferences } from './prompt.js'
@@ -253,11 +254,23 @@ async function askClaude(
 
 export const aiRouter = Router()
 
-/** GET /api/ai/health → { ok, configured, model, error? }  (키·모델이 실제로 쓸 수 있는지 확인) */
+/**
+ * 공개 엔드포인트라 매 요청마다 Anthropic 을 호출하지 않도록 결과를 잠시 캐시한다.
+ * 모델명·오류 원인 같은 내부 정보는 응답에 넣지 않고 서버 로그로만 남긴다.
+ */
+const HEALTH_TTL_MS = 60_000
+let healthCache: { at: number; ok: boolean; configured: boolean } | null = null
+
+/** GET /api/ai/health → { ok, configured }  (키·모델이 실제로 쓸 수 있는지 확인. 상세 원인은 서버 로그) */
 aiRouter.get('/health', async (_req, res, next) => {
   try {
-    const health = await checkAiConfig()
-    res.status(health.ok ? 200 : 503).json(health)
+    if (!healthCache || Date.now() - healthCache.at > HEALTH_TTL_MS) {
+      const health = await checkAiConfig()
+      if (!health.ok) console.warn(`[ai] health 실패 (model=${health.model}): ${health.error}`)
+      healthCache = { at: Date.now(), ok: health.ok, configured: health.configured }
+    }
+    const { ok, configured } = healthCache
+    res.status(ok ? 200 : 503).json({ ok, configured })
   } catch (err) {
     next(err)
   }
@@ -271,7 +284,7 @@ aiRouter.get('/health', async (_req, res, next) => {
  *
  * 대화 이력과 현재 일정은 DB 에서 읽고, 사용자 메시지·AI 응답·바뀐 일정을 모두 저장한다.
  */
-aiRouter.post('/chat', requireAuth, async (req, res, next) => {
+aiRouter.post('/chat', requireAuth, aiLimiter, async (req, res, next) => {
   try {
     const input = parseChatRequest(req.body)
     const userId = req.userId!

@@ -21,7 +21,12 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   // ProtectedRoute 가 넘겨준 원래 목적지가 있으면 로그인 후 그곳으로 돌려보낸다.
-  const from = (location.state as { from?: string } | null)?.from ?? '/planner'
+  // 앱 내부 경로('/...')만 허용한다. '//evil.com', '/\evil.com' 같은 외부 이동(open redirect)은 막는다.
+  const rawFrom = (location.state as { from?: unknown } | null)?.from
+  const from =
+    typeof rawFrom === 'string' && /^\/(?![/\\])/.test(rawFrom) && !/[\s\\]/.test(rawFrom)
+      ? rawFrom
+      : '/planner'
 
   const submit = async () => {
     const nextErrors = validateLogin(email, password)
