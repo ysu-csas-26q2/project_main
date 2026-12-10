@@ -21,6 +21,7 @@
 12. [보안](#12-보안)
 13. [설계 원칙](#13-설계-원칙)
 14. [알려진 한계 및 향후 계획](#14-알려진-한계-및-향후-계획)
+15. [문제 해결](#15-문제-해결)
 
 <br>
 
@@ -50,12 +51,12 @@
 | 영역 | 사용 기술 |
 | --- | --- |
 | **Frontend** | React 18, TypeScript, Vite 5, React Router 7, CSS (디자인 토큰 기반, CSS-in-JS 미사용) |
-| **지도** | Google Maps JavaScript API (`@vis.gl/react-google-maps`), Places API (New), 카카오 우편번호 서비스 |
+| **지도** | Google Maps JavaScript API (`@vis.gl/react-google-maps`), Places API (New), 카카오 우편번호 서비스 (`t1.kakaocdn.net`) |
 | **Backend** | Node.js, Express 4, TypeScript (`tsx` 개발 실행) |
 | **Database** | MariaDB (`mariadb` 드라이버, 커넥션 풀) |
 | **AI** | Anthropic Claude Messages API (`@anthropic-ai/sdk`) — 스트리밍 + 구조화 출력(JSON Schema) |
 | **인증 · 보안** | JWT (HS256), bcrypt(12 rounds), helmet, express-rate-limit |
-| **배포 (예시)** | 프론트: Vercel 등 정적 호스팅 / 서버: Node + Nginx 리버스 프록시 |
+| **배포 (예시)** | 시연: EC2 + `vite preview` / 운영: 프론트 정적 호스팅(Vercel 등) + Node API + Nginx 리버스 프록시 |
 
 <br>
 
@@ -228,10 +229,13 @@ flowchart TD
 ### 1) 저장소 클론 및 의존성 설치
 
 ```bash
-git clone <repository-url> yeojeong
+git clone https://github.com/ysu-csas-26q2/project_main.git yeojeong
 cd yeojeong
 npm run install:all        # 프론트 + server/ 의존성 한 번에 설치
 ```
+
+빌드와 서버 실행에 `typescript`·`vite`·`tsx` 등 **devDependencies 가 필요**합니다.
+설치할 때 `NODE_ENV=production` 이 설정되어 있으면 이들이 빠져 `tsc: not found` 오류가 나므로, 설치 전에 해제하거나 `npm install --include=dev` 로 설치하세요.
 
 ### 2) 데이터베이스 준비
 
@@ -285,7 +289,7 @@ npm start --prefix server      # 빌드된 서버 실행
 | 루트 | `npm run dev` | Vite 개발 서버 |
 | 루트 | `npm run dev:server` | API 서버 개발 실행 (`tsx watch`) |
 | 루트 | `npm run build` | 타입 검사 + 프론트 빌드 |
-| 루트 | `npm run preview` | 빌드 결과 미리보기 |
+| 루트 | `npm run preview` | 빌드 결과(`dist/`) 제공 + `/api` 프록시. 시연용 서버로도 사용 ([7-1](#7-1-시연용-빠른-실행-ec2-nginx-없이)) |
 | 루트 | `npm run typecheck` | 프론트 + 서버 타입 검사 |
 | server | `npm run build` / `npm start` | 서버 컴파일 / 실행 |
 
@@ -299,7 +303,7 @@ npm start --prefix server      # 빌드된 서버 실행
 | --- | :---: | --- | --- |
 | `PORT` | | `4000` | API 서버 포트 |
 | `CORS_ORIGIN` | | `http://localhost:5173` | 허용할 프론트 도메인 (쉼표로 여러 개) |
-| `TRUST_PROXY` | | (비움) | 리버스 프록시 홉 수. Nginx 1단 뒤라면 `1`. 직접 노출 시 비워 둘 것 |
+| `TRUST_PROXY` | | (비움) | 앞단 프록시 홉 수. Nginx 또는 `vite preview` 뒤라면 `1`. 서버를 직접 노출할 때는 비워 둘 것 |
 | `DB_HOST` / `DB_PORT` | ✅ | — / `3306` | MariaDB 주소 |
 | `DB_USER` / `DB_PASSWORD` / `DB_NAME` | ✅ | — | MariaDB 계정 · DB 이름 |
 | `JWT_SECRET` | ✅ | — | JWT 서명 키 (32자 이상) |
@@ -322,40 +326,90 @@ npm start --prefix server      # 빌드된 서버 실행
 | `VITE_API_URL` | API 서버 주소. 개발 중에는 비워 두면 Vite 프록시를 사용 |
 | `VITE_GOOGLE_MAPS_API_KEY` | 브라우저용 키 — Maps JavaScript API, Places API (New) |
 | `VITE_GOOGLE_MAPS_MAP_ID` | Advanced Marker 용 Map ID. 비우면 개발용 `DEMO_MAP_ID` |
-| `VITE_DEV_API_TARGET` | (개발 전용) Vite 프록시 대상. 기본 `http://localhost:4000` |
+| `VITE_DEV_API_TARGET` | (`dev` · `preview` 전용) Vite 프록시 대상. 기본 `http://localhost:4000` |
+
+### 변경 사항 반영 방법
+
+| 수정한 파일 | 반영 방법 |
+| --- | --- |
+| `server/.env` | **API 서버 재시작.** 서버는 기동할 때 한 번만 읽습니다(`tsx watch` 도 `.env` 변경은 감지하지 않음). |
+| 루트 `.env` (`VITE_…`) | **`npm run build` 다시 실행.** 값이 빌드 결과물에 포함되므로 재빌드가 필요합니다. |
 
 ### Google Maps 키 발급 가이드
 
 | 용도 | 위치 | 필요한 API | 키 제한 (필수 권장) |
 | --- | --- | --- | --- |
-| 브라우저 | `.env` → `VITE_GOOGLE_MAPS_API_KEY` | Maps JavaScript API, Places API (New) | **HTTP 리퍼러**: `http://localhost:5173/*`, 배포 도메인 |
+| 브라우저 | `.env` → `VITE_GOOGLE_MAPS_API_KEY` | Maps JavaScript API, Places API (New) | **HTTP 리퍼러**: `http://localhost:5173/*`, 배포 도메인 (시연 시 `http://<서버 IP>:4173/*`) |
 | 서버 | `server/.env` → `GOOGLE_MAPS_API_KEY` | Places API (New), Geocoding API | **IP 주소**: 서버 IP |
 
 <br>
 
 ## 7. 배포
 
-권장 구성은 **프론트(정적 파일) + API 서버(Node) 분리 배포**입니다.
+### 7-1. 시연용 빠른 실행 (EC2, Nginx 없이)
+
+개발·시연 목적으로 서버 한 대에서 IP 주소로 바로 띄우는 구성입니다. `vite preview` 가 빌드된 프론트를 제공하면서 `/api` 를 API 서버로 넘깁니다.
 
 ```
-[브라우저] ──▶ 프론트 (Vercel 등 정적 호스팅, dist/)
-     │
-     └──▶ Nginx (HTTPS) ──▶ Node API 서버 (:4000) ──▶ MariaDB
+브라우저 ── http://<서버 IP>:4173 ──▶ vite preview (dist/ 제공 + /api 프록시)
+                                        └─▶ API 서버 (localhost:4000) ──▶ MariaDB (localhost:3306)
 ```
 
-1. **프론트** — `VITE_API_URL=https://api.example.com` 을 빌드 환경 변수로 지정하고 `npm run build` 결과(`dist/`)를 배포합니다.
-   Vercel 사용 시 [`vercel.json`](vercel.json) 이 SPA 라우팅(모든 경로 → `index.html`)과 보안 헤더를 설정합니다.
-2. **API 서버** — `server/.env` 의 `CORS_ORIGIN` 에 프론트 도메인을 추가하고, `npm run build --prefix server && npm start --prefix server`
-   로 실행합니다(pm2, systemd 등으로 상시 실행 권장).
-3. **Nginx** — 일정 생성은 수십 초가 걸릴 수 있으므로 `/api/` location 에 타임아웃을 늘리고, 서버에는 `TRUST_PROXY=1` 을 설정합니다.
+1. **보안 그룹** — 인바운드는 `22`(내 IP), `4173` 만 엽니다. `4000`·`3306` 은 열지 않습니다.
+2. **설치** — Node.js 20+, MariaDB, git, tmux 를 설치하고 [5. 설치 방법](#5-설치-방법)의 1)~3) 을 진행합니다. 메모리 2GB 미만 인스턴스는 빌드 전에 스왑을 추가하세요.
+3. **환경 변수** — `server/.env` 에 `TRUST_PROXY=1`, `CORS_ORIGIN=http://<서버 IP>:4173` 을 넣고, 루트 `.env` 의 `VITE_API_URL` 은 비워 둡니다.
+4. **실행** — SSH 연결이 끊겨도 유지되도록 tmux 안에서 실행합니다.
+
+```bash
+npm run build
+tmux new -s yeojeong
+npm run dev:server                                   # 창 1 — API 서버
+npx vite preview --host 0.0.0.0 --port 4173          # 창 2 (Ctrl+b → c) — 프론트 + /api 프록시
+# Ctrl+b → d 로 빠져나오기, tmux attach -t yeojeong 로 다시 접속
+```
+
+> - [`vite.config.ts`](vite.config.ts) 의 프록시는 `xfwd: true` 로 접속자 IP 를 `X-Forwarded-For` 로 넘깁니다. `TRUST_PROXY=1` 과 함께 써야 요청 제한이 사용자별로 동작합니다.
+> - HTTP 라 통신이 암호화되지 않습니다. 시연에는 테스트 계정만 쓰고, 끝나면 인스턴스를 중지하세요.
+> - `npm run dev`(Vite 개발 서버)는 외부에 노출하지 마세요. 시연에는 `vite preview` 를 사용합니다.
+> - 재부팅하면 앱이 꺼지므로 4번을 다시 실행해야 합니다.
+
+**업데이트**: `git pull && npm run install:all && npm run build` — 프론트는 재빌드만으로 반영되고, API 서버는 `tsx watch` 가 코드 변경 시 자동 재시작합니다(`server/.env` 변경은 수동 재시작).
+
+### 7-2. 운영 배포 (Nginx + HTTPS)
+
+정식 공개 시에는 Nginx 가 HTTPS 를 처리하고 API 서버는 systemd 등으로 상시 실행합니다.
+
+```
+[브라우저] ──HTTPS──▶ Nginx ─┬─ /      → 프론트 정적 파일 (dist/)   ※ Vercel 등 별도 호스팅도 가능
+                             └─ /api/  → Node API 서버 (127.0.0.1:4000) ──▶ MariaDB
+```
+
+1. **프론트** — 같은 도메인에서 Nginx 로 제공하면 `VITE_API_URL` 은 비워 둡니다. 다른 도메인(Vercel 등)에 배포하면
+   `VITE_API_URL=https://api.example.com` 으로 빌드하고, Vercel 의 경우 [`vercel.json`](vercel.json) 이 SPA 라우팅과 보안 헤더를 설정합니다.
+2. **API 서버** — `server/.env` 의 `CORS_ORIGIN` 에 프론트 도메인을 넣고 `TRUST_PROXY=1` 을 설정한 뒤,
+   `npm run build --prefix server` 후 `server/` 디렉터리에서 `node dist/index.js` 를 실행합니다(`dotenv` 가 현재 디렉터리의 `.env` 를 읽음). systemd 서비스로 등록하는 것을 권장합니다.
+3. **Nginx** — 일정 생성은 수십 초가 걸릴 수 있으므로 타임아웃을 늘리고, SPA 라우팅과 보안 헤더를 설정합니다. 인증서는 `certbot --nginx` 로 발급합니다.
 
 ```nginx
-location /api/ {
-    proxy_pass http://127.0.0.1:4000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 180s;   # ANTHROPIC_TIMEOUT_MS(150s) 보다 길게
+server {
+    server_name yeojeong.example.com;
+    root /srv/yeojeong/app/dist;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 180s;   # ANTHROPIC_TIMEOUT_MS(150s) 보다 길게
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;   # SPA 라우팅
+    }
 }
 ```
 
@@ -561,12 +615,13 @@ erDiagram
 | 접근 제어 | 모든 여행 조회·수정에 소유자 조건(`user_id = ?`) 포함, 타인 데이터는 404 |
 | SQL | 전 쿼리 파라미터 바인딩 (문자열 조립 없음) |
 | 요청 제한 | 전체 API 15분 600회/IP · 로그인·가입·비밀번호 변경 15분 20회/IP · AI 채팅 시간당 30회/사용자 |
-| HTTP 헤더 | 서버 `helmet`, 프론트 `vercel.json` (nosniff, X-Frame-Options, HSTS 등) |
+| HTTP 헤더 | 서버 `helmet`, 프론트 `vercel.json` 또는 Nginx 설정 (nosniff, X-Frame-Options, HSTS 등) |
 | 입력 크기 | JSON 본문 64KB, 채팅 메시지 2,000자 제한 |
 | 비밀값 | Claude·Google 서버 키는 서버에만 존재. 오류 응답에 내부 정보(모델명, 외부 API 원문) 미노출 |
 | 리다이렉트 | 로그인 후 이동 경로는 앱 내부 경로만 허용 |
 | AI 사용 범위 | 국내 여행 외 요청·해외여행·프롬프트 공개 요구는 서버가 고정 문구로 거절하고 저장하지 않음 |
 
+> Vite 개발 서버(`npm run dev`)는 외부에 노출하지 마세요. 개발 의존성인 vite 5 / esbuild 에 개발 서버 관련 알려진 취약점이 있습니다.
 > 운영 시에는 Google Cloud 콘솔에서 API 키 사용 제한(리퍼러 / IP)을, Anthropic 콘솔에서 월 사용 한도를 반드시 설정하세요.
 > 취약점을 발견하면 공개 이슈 대신 저장소 관리자에게 비공개로 알려 주세요.
 
@@ -599,3 +654,20 @@ erDiagram
 - **단일 인스턴스 전제** — 요청 제한과 좌표 캐시가 프로세스 메모리에 있어, 서버를 여러 대로 늘리면 Redis 등 공유 저장소가 필요합니다.
 - **공유 · 이미지 저장** — 화면 시안(`ShareModal`, `SaveImageModal`)만 남아 있고 아직 연결되지 않았습니다.
 - **테스트** — 자동화된 테스트가 아직 없습니다.
+- **개발 도구 버전** — vite 5 / esbuild 의 개발 서버 취약점(moderate)이 남아 있어 vite 최신 메이저로 업그레이드할 예정입니다. 배포 결과물에는 영향이 없습니다.
+
+<br>
+
+## 15. 문제 해결
+
+| 증상 | 원인 · 해결 |
+| --- | --- |
+| `sh: 1: tsc: not found` (또는 `vite`·`tsx` not found) | devDependencies 가 설치되지 않음. `unset NODE_ENV` 후 `npm install --include=dev && npm install --include=dev --prefix server`. 설치가 중간에 실패했다면 스왑·메모리를 확인 |
+| 서버가 기동 직후 종료되며 `JWT_SECRET` 오류 | 32자 미만이거나 `change-me` 그대로임. `openssl rand -hex 32` 로 생성해 넣기 |
+| `server/.env` 를 고쳤는데 반영되지 않음 | API 서버를 재시작해야 함 (빌드로는 반영되지 않음) |
+| 지도 키 등 `VITE_…` 값이 반영되지 않음 | `npm run build` 를 다시 실행 |
+| 모든 사용자가 `429 RATE_LIMITED` | 프록시 뒤에서 `TRUST_PROXY=1` 이 빠져 모두 같은 IP 로 집계됨 |
+| AI 채팅이 `504` / 시간 초과 | 프록시 타임아웃(`proxy_read_timeout`)이 `ANTHROPIC_TIMEOUT_MS` 보다 짧음 |
+| AI 채팅이 `503 AI_UNAVAILABLE` | `ANTHROPIC_API_KEY` 미설정 또는 키·모델 문제. 서버 로그와 `GET /api/ai/health` 확인 |
+| 지도가 SVG 목업으로 보임 | `VITE_GOOGLE_MAPS_API_KEY` 미설정, 또는 키의 HTTP 리퍼러 제한에 현재 주소(`http://<IP>:4173/*` 등)가 없음 |
+| 주소 검색에 "t1.daumcdn.net 종료 예정" 안내 | 구버전 빌드. 최신 코드는 `t1.kakaocdn.net` 을 사용하므로 `git pull && npm run build` 후 강력 새로고침 |
