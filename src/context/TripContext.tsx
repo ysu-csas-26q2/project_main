@@ -249,13 +249,14 @@ export function TripProvider({ children }: { children: ReactNode }) {
         .then(({ tripId: savedTripId, userMessage, message, trip: nextTrip, summary }) => {
           /* 응답 도착 전에 다른 여행으로 옮겼으면 목록만 갱신 */
           const stillHere =
-            activeTripIdRef.current === savedTripId ||
+            (savedTripId !== null && activeTripIdRef.current === savedTripId) ||
             (tripId === null && activeTripIdRef.current === NEW_TRIP_ID)
 
-          upsertSummary(summary)
+          /* 범위 밖 요청이면 서버가 여행을 만들거나 바꾸지 않아 summary 가 null */
+          if (summary) upsertSummary(summary)
           if (!stillHere) return
 
-          setActiveTripId(savedTripId)
+          if (savedTripId !== null) setActiveTripId(savedTripId)
           finish(userMessage, message)
 
           if (nextTrip) {

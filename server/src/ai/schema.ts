@@ -118,7 +118,11 @@ export interface AiTrip {
   totalMoveMinutes: number
 }
 
+/** 요청 분류. 'travel' 이 아니면 서버가 고정 문구로 거절하고 아무것도 저장하지 않는다 */
+export type AiIntent = 'travel' | 'off_topic' | 'overseas'
+
 export interface AiStructuredReply {
+  intent: AiIntent
   reply: string
   /** 없으면 '' */
   hint: string
@@ -224,6 +228,10 @@ const tripSchema = obj({
 })
 
 export const structuredReplySchema = obj({
+  /* 답변보다 먼저 분류하도록 첫 필드에 둔다 */
+  intent: str(
+    "요청 분류. 국내 여행 관련이면 'travel', 해외 여행이면 'overseas', 그 밖의 요청(코딩·번역·일반 상식 등)이면 'off_topic'",
+  ),
   reply: str("사용자에게 보여줄 답변. 한국어, 존댓말. 길이는 시스템 프롬프트의 '설명 상세도'를 따른다"),
   hint: str("💡 로 표시할 다음 행동 힌트. 없으면 빈 문자열 ''"),
   confirmation: str("일정을 바꿨을 때 '2일차 점심 자갈치시장 수정 완료' 같은 확인 문구. 없으면 빈 문자열 ''"),

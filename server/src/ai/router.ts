@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import { Router } from 'express'
 import { requireAuth } from '../auth.js'
@@ -21,7 +22,7 @@ import { aiLimiter } from '../rateLimit.js'
 import { checkAiConfig, getClient, toHttpError } from './client.js'
 import { toAiTrip, toClientTrip, type ClientTrip } from './convert.js'
 import { buildSystemPrompt, defaultPlannerPreferences, type PlannerPreferences } from './prompt.js'
-import { structuredReplySchema, type AiStructuredReply } from './schema.js'
+import { structuredReplySchema, type AiIntent, type AiStructuredReply } from './schema.js'
 
 const MAX_MESSAGE_CHARS = 2000
 /** 새 대화의 임시 제목 길이 (일정이 만들어지면 '부산 2박 3일' 식으로 바뀐다) */
@@ -37,14 +38,32 @@ interface ChatRequest {
 
 /** 프론트로 내려보내는 응답 (src/lib/aiApi.ts 의 AiChatResponse 와 동일) */
 interface ChatResponse {
-  tripId: string
+  /** 범위 밖 요청이라 새 여행을 만들지 않았으면 null */
+  tripId: string | null
   userMessage: ChatMessage
   message: ChatMessage
   /** 일정이 새로 만들어졌거나 바뀌었을 때만 채워진다 */
   trip: ClientTrip | null
-  /** 사이드바 갱신용 */
-  summary: TripSummary
+  /** 사이드바 갱신용. 여행 행이 없거나 바뀌지 않았으면 null */
+  summary: TripSummary | null
 }
+
+/**
+ * 범위 밖 요청에 대한 고정 답변. 모델이 거절하면서 내용을 슬쩍 섞어 답하는 경우를 막기 위해
+ * 모델의 reply 대신 이 문구를 쓴다.
+ */
+const REFUSAL_REPLY: Record<Exclude<AiIntent, 'travel'>, { text: string; hint: string }> = {
+  off_topic: {
+    text: '저는 국내 여행 일정만 도와드릴 수 있어요. 가 보고 싶은 국내 여행지가 있으신가요?',
+    hint: '“경주 1박 2일 벚꽃 여행 추천해 줘” 처럼 목적지와 기간을 알려 주세요.',
+  },
+  overseas: {
+    text: '죄송해요, 해외 여행은 지원하지 않아요. 저는 국내 여행 일정만 도와드릴 수 있어요.',
+    hint: '“제주도 2박 3일 일정 짜 줘” 처럼 국내 여행지를 알려 주세요.',
+  },
+}
+
+const INTENTS: readonly AiIntent[] = ['travel', 'off_topic', 'overseas']
 
 function parseChatRequest(body: unknown): ChatRequest {
   const raw = (body ?? {}) as Record<string, unknown>
@@ -121,8 +140,15 @@ function parseStructuredReply(text: string): AiStructuredReply {
   }
 
   const optionalText = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  /* 알 수 없는 값이면 정상 요청으로 본다 (프롬프트 규칙이 1차로 거절을 맡는다) */
+  const intent = INTENTS.find((i) => i === r.intent) ?? 'travel'
+
+  if (intent !== 'travel') {
+    return { intent, reply: r.reply, hint: '', confirmation: '', tripAction: 'none', trip: null }
+  }
 
   return {
+    intent,
     reply: r.reply,
     hint: optionalText(r.hint),
     confirmation: optionalText(r.confirmation),
@@ -283,31 +309,63 @@ aiRouter.get('/health', async (_req, res, next) => {
  * → { tripId, userMessage, message, trip: Trip | null, summary }
  *
  * 대화 이력과 현재 일정은 DB 에서 읽고, 사용자 메시지·AI 응답·바뀐 일정을 모두 저장한다.
+ * 국내 여행과 관계없는 요청(off_topic · overseas)은 고정 문구로 거절하고 아무것도 저장하지 않는다
+ * (새 대화면 여행 행도 만들지 않으므로 tripId · summary 가 null).
  */
 aiRouter.post('/chat', requireAuth, aiLimiter, async (req, res, next) => {
   try {
     const input = parseChatRequest(req.body)
     const userId = req.userId!
 
-    /* 1. 여행(대화) 행 확보 — AI 를 쓸 수 없으면 새 행을 만들지 않는다 */
-    let row = input.tripId ? await findTrip(userId, input.tripId) : undefined
-    if (input.tripId && !row) {
+    /* 1. 기존 여행이면 소유자 확인. 새 여행 행은 AI 가 여행 요청으로 판단한 뒤에 만든다 */
+    const existing = input.tripId ? await findTrip(userId, input.tripId) : undefined
+    if (input.tripId && !existing) {
       throw new HttpError(404, 'TRIP_NOT_FOUND', '여행을 찾을 수 없어요.')
     }
     const anthropic = getClient()
-    row ??= await createTrip(userId, input.text.slice(0, DRAFT_TITLE_CHARS))
+    const currentTrip = existing ? tripDataOf(existing) : null
 
-    const currentTrip = tripDataOf(row)
+    /* 2. 최근 이력 + 이번 메시지 + 사용자 기본 출발지 + 플래너·여행 스타일 설정으로 Claude 호출 */
+    const [recent, departure] = await Promise.all([
+      existing ? recentMessages(existing.id) : Promise.resolve([]),
+      findDeparture(userId),
+    ])
+    const history = [
+      ...recent.map((m) => ({ role: m.role, text: m.text })),
+      { role: 'user' as const, text: input.text },
+    ]
 
-    /* 2. 사용자 메시지 저장 (AI 가 실패해도 무엇을 물었는지는 남긴다) */
+    let structured: AiStructuredReply
+    try {
+      structured = await askClaude(anthropic, currentTrip, history, departure, input.preferences)
+    } catch (err) {
+      /* 기존 대화에서 AI 가 실패하면 무엇을 물었는지는 남긴다 (새 대화면 아무것도 만들지 않는다) */
+      if (existing) {
+        await insertMessage(existing.id, { role: 'user', text: input.text }).catch(() => undefined)
+      }
+      throw err
+    }
+
+    /* 3. 범위 밖 요청 — 고정 문구로 거절, DB 에는 아무것도 남기지 않는다 (이력에도 섞이지 않음) */
+    if (structured.intent !== 'travel') {
+      console.info(`[ai] 범위 밖 요청 거절 (intent=${structured.intent}, user=${userId})`)
+      const refusal = REFUSAL_REPLY[structured.intent]
+      const payload: ChatResponse = {
+        tripId: existing?.id ?? null,
+        userMessage: { id: randomUUID(), role: 'user', text: input.text },
+        message: { id: randomUUID(), role: 'ai', text: refusal.text, hint: refusal.hint },
+        trip: null,
+        summary: null,
+      }
+      res.json(payload)
+      return
+    }
+
+    /* 4. 여행 요청 — 새 대화면 이제 여행 행을 만들고 사용자 메시지를 저장한다 */
+    const row = existing ?? (await createTrip(userId, input.text.slice(0, DRAFT_TITLE_CHARS)))
     const userMessage = await insertMessage(row.id, { role: 'user', text: input.text })
 
-    /* 3. 최근 이력 + 사용자 기본 출발지 + 플래너·여행 스타일 설정으로 Claude 호출 */
-    const [recent, departure] = await Promise.all([recentMessages(row.id), findDeparture(userId)])
-    const history = recent.map((m) => ({ role: m.role, text: m.text }))
-    const structured = await askClaude(anthropic, currentTrip, history, departure, input.preferences)
-
-    /* 4. 장소 좌표 보정 (Google Places/Geocoding) 후 저장 — 키가 없으면 AI 추정값 유지 */
+    /* 5. 장소 좌표 보정 (Google Places/Geocoding) 후 저장 — 키가 없으면 AI 추정값 유지 */
     let trip = structured.trip ? toClientTrip(structured.trip, row.id) : null
     if (trip) {
       trip = {

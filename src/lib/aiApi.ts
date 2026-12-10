@@ -10,14 +10,15 @@ export interface AiChatRequest {
 }
 
 export interface AiChatResponse {
-  tripId: string
+  /** 국내 여행과 관계없는 요청이라 새 여행을 만들지 않았으면 null */
+  tripId: string | null
   /** 서버가 저장한 사용자 메시지 (id 포함) */
   userMessage: ChatMessage
   message: ChatMessage
   /** 일정이 새로 만들어졌거나 바뀌었을 때만 채워진다 */
   trip: Trip | null
-  /** 사이드바 갱신용 */
-  summary: TripSummary
+  /** 사이드바 갱신용. 여행이 없거나 바뀌지 않았으면(범위 밖 요청) null */
+  summary: TripSummary | null
 }
 
 export const aiApi = {
