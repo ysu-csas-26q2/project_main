@@ -64,7 +64,10 @@ function parseTrip(data: string | null): ClientTrip | null {
   }
 }
 
-export function toSummary(row: TripRow): TripSummary {
+/** 사이드바 요약에 필요한 컬럼만 (목록 조회에서 무거운 course_plans 는 읽지 않는다) */
+type SummaryRow = Omit<TripRow, 'course_plans'>
+
+export function toSummary(row: SummaryRow): TripSummary {
   const trip = parseTrip(row.data)
   const bookmarked = row.bookmarked === 1
 
@@ -120,9 +123,10 @@ export function toChatMessage(row: ChatMessageRow): ChatMessage {
  * trips
  * ------------------------------------------------------------------ */
 
-export async function listTrips(userId: string): Promise<TripRow[]> {
-  return pool.query<TripRow[]>(
-    'SELECT * FROM trips WHERE user_id = ? ORDER BY updated_at DESC, created_at DESC',
+export async function listTrips(userId: string): Promise<SummaryRow[]> {
+  return pool.query<SummaryRow[]>(
+    `SELECT id, user_id, title, data, bookmarked, created_at, updated_at
+       FROM trips WHERE user_id = ? ORDER BY updated_at DESC, created_at DESC`,
     [userId],
   )
 }
@@ -148,12 +152,82 @@ export async function createTrip(userId: string, title: string): Promise<TripRow
   return row
 }
 
-/** 일정 JSON 과 제목을 저장하고 updated_at 을 갱신한다. */
-export async function savePlan(tripId: string, trip: ClientTrip): Promise<void> {
+/* ------------------------------------------------------------------
+ * 코스별 일정 저장본 (course_plans)
+ * ------------------------------------------------------------------ */
+
+type CoursePlans = Record<string, ClientTrip>
+
+function parseCoursePlans(json: string | null): CoursePlans {
+  if (!json) return {}
+  try {
+    const parsed: unknown = JSON.parse(json)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as CoursePlans) : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * 저장본이 새 일정과 같은 여행의 다른 코스인지.
+ * 목적지·날짜·인원이 바뀌었거나, 같은 배지의 코스 이름이 바뀌었으면(코스를 다시 추천받음) 버린다.
+ */
+function isSameTripPlan(saved: ClientTrip, next: ClientTrip): boolean {
+  if (
+    saved.destination !== next.destination ||
+    saved.startDate !== next.startDate ||
+    saved.nights !== next.nights ||
+    saved.travelerCount !== next.travelerCount
+  ) {
+    return false
+  }
+  const savedCourse = saved.courses.find((c) => c.id === saved.courseId)
+  const nextCourse = next.courses.find((c) => c.id === saved.courseId)
+  return !!savedCourse && !!nextCourse && savedCourse.name === nextCourse.name
+}
+
+/**
+ * 새 일정을 반영한 저장본 목록.
+ * 현재 data 도 후보에 넣으므로, 이 기능 이전에 만든 여행도 지금 보이는 코스가 저장본이 된다.
+ */
+function mergeCoursePlans(row: TripRow, next: ClientTrip): CoursePlans {
+  const current = parseTrip(row.data)
+  const candidates: CoursePlans = {
+    ...parseCoursePlans(row.course_plans),
+    ...(current ? { [current.courseId]: current } : {}),
+  }
+  const kept: CoursePlans = {}
+  for (const [courseId, plan] of Object.entries(candidates)) {
+    if (courseId !== next.courseId && isSameTripPlan(plan, next)) kept[courseId] = plan
+  }
+  kept[next.courseId] = next
+  return kept
+}
+
+/** 일정 JSON 과 제목을 저장하고 updated_at 을 갱신한다. 이 코스의 저장본도 함께 갱신한다. */
+export async function savePlan(row: TripRow, trip: ClientTrip): Promise<void> {
   await pool.query(
-    'UPDATE trips SET data = ?, title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [JSON.stringify(trip), planTitle(trip), tripId],
+    'UPDATE trips SET data = ?, course_plans = ?, title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    [JSON.stringify(trip), JSON.stringify(mergeCoursePlans(row, trip)), planTitle(trip), row.id],
   )
+}
+
+/**
+ * 이미 만들어 둔 코스 일정으로 전환한다 (AI 호출 없음).
+ * 저장본이 없으면 null — 호출한 쪽에서 AI 에게 새로 만들어 달라고 해야 한다.
+ */
+export async function switchToSavedCourse(row: TripRow, courseId: string): Promise<ClientTrip | null> {
+  const current = parseTrip(row.data)
+  if (!current) return null
+  if (current.courseId === courseId) return current
+
+  const saved = parseCoursePlans(row.course_plans)[courseId]
+  if (!saved || !isSameTripPlan(saved, current)) return null
+
+  /* 코스 카드 목록은 현재 것을 쓴다 (저장 후 문구만 다듬어졌을 수 있다) */
+  const next: ClientTrip = { ...saved, id: row.id, courses: current.courses, courseId }
+  await savePlan(row, next)
+  return next
 }
 
 export async function touchTrip(tripId: string): Promise<void> {

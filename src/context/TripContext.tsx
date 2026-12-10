@@ -277,16 +277,43 @@ export function TripProvider({ children }: { children: ReactNode }) {
     [isReplying, token, upsertSummary, planner, style],
   )
 
-  /** 코스 카드 선택 — 선택한 코스 기준으로 AI 에게 일정을 다시 짜 달라고 요청한다. */
+  /**
+   * 코스 카드 선택.
+   * 이미 만들어 둔 코스면 서버 저장본을 바로 불러오고, 처음 고르는 코스면 AI 에게 일정을 짜 달라고 요청한다.
+   */
   const selectCourse = useCallback(
     (courseId: string) => {
       const current = tripRef.current
-      if (!current || current.courseId === courseId) return
+      const tripId = activeTripIdRef.current
+      if (!current || current.courseId === courseId || isReplying || !token || tripId === NEW_TRIP_ID) return
       const course = current.courses.find((c) => c.id === courseId)
       if (!course) return
-      sendMessage(`${course.badge} 코스(${course.name})로 일정을 짜 줘.`)
+
+      /* 전환하는 동안 채팅 전송을 막아 일정이 엇갈려 저장되지 않게 한다 */
+      setIsReplying(true)
+      tripsApi
+        .selectCourse(token, tripId, courseId)
+        .then(({ trip: savedTrip, summary }) => {
+          setIsReplying(false)
+          if (!savedTrip) {
+            if (activeTripIdRef.current === tripId) {
+              sendMessage(`${course.badge} 코스(${course.name})로 일정을 짜 줘.`)
+            }
+            return
+          }
+
+          upsertSummary(summary)
+          if (activeTripIdRef.current !== tripId) return
+          setTrip(savedTrip)
+          setSelectedDay(1)
+          setDayFilter('all')
+        })
+        .catch((err: unknown) => {
+          setIsReplying(false)
+          showToast(errorText(err, '코스를 바꾸지 못했어요.'), 'danger')
+        })
     },
-    [sendMessage],
+    [isReplying, token, sendMessage, upsertSummary, showToast],
   )
 
   const inviteByEmail = useCallback<TripContextValue['inviteByEmail']>(

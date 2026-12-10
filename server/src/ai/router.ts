@@ -313,7 +313,7 @@ aiRouter.post('/chat', requireAuth, async (req, res, next) => {
       courseIds: isNewPlan && trip ? trip.courses.map((c) => c.id) : undefined,
     })
 
-    if (trip) await savePlan(row.id, trip)
+    if (trip) await savePlan(row, trip)
     else await touchTrip(row.id)
 
     const updated = (await findTrip(userId, row.id)) ?? row

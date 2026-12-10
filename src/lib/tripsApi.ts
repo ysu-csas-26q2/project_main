@@ -22,6 +22,17 @@ export const tripsApi = {
       token,
     }),
 
+  /**
+   * 이미 만들어 둔 코스 일정으로 전환. 아직 만든 적 없는 코스면 trip 이 null 이고
+   * 서버 상태는 바뀌지 않는다 (AI 에게 새로 요청해야 한다).
+   */
+  selectCourse: (token: string, id: string, courseId: string) =>
+    apiFetch<{ trip: Trip | null; summary: TripSummary }>(`/api/trips/${encodeURIComponent(id)}/course`, {
+      method: 'PUT',
+      body: { courseId },
+      token,
+    }),
+
   remove: (token: string, id: string) =>
     apiFetch<void>(`/api/trips/${encodeURIComponent(id)}`, { method: 'DELETE', token }),
 }

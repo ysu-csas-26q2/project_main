@@ -14,11 +14,13 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 여행 (= 대화 1개). data 는 프론트 Trip 타입 JSON, 아직 일정이 없으면 NULL.
+-- course_plans 는 이미 만든 코스별 일정 { [courseId]: Trip } — 코스를 다시 고르면 AI 없이 불러온다.
 CREATE TABLE IF NOT EXISTS trips (
   id          CHAR(36)     NOT NULL,
   user_id     CHAR(36)     NOT NULL,
   title       VARCHAR(100) NOT NULL,
   data        LONGTEXT     NULL,
+  course_plans LONGTEXT    NULL,
   bookmarked  TINYINT(1)   NOT NULL DEFAULT 0,
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,

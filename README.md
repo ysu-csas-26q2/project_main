@@ -54,6 +54,7 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
 | `GET` | `/api/trips` | 내 여행 목록 → `{ trips: TripSummary[] }` (최근 수정 순) |
 | `GET` | `/api/trips/:id` | `{ summary, trip: Trip \| null, messages: ChatMessage[] }` |
 | `PATCH` | `/api/trips/:id` | `{ bookmarked }` → `{ summary }` |
+| `PUT` | `/api/trips/:id/course` | `{ courseId }` → `{ trip: Trip \| null, summary }` · 이미 만든 코스면 저장본으로 전환, 없으면 `trip: null` |
 | `DELETE` | `/api/trips/:id` | 여행 + 대화 삭제 → `204` |
 | `POST` | `/api/ai/chat` | `{ tripId: string \| null, text }` → `{ tripId, userMessage, message, trip: Trip \| null, summary }` |
 | `GET` | `/api/ai/health` | 키·모델 점검 → `{ ok, configured, model, error? }` (로그인 불필요, 토큰 소모 없음) |
@@ -64,6 +65,8 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
 
 - **`trips`** — 여행 1건 = 대화 1건. `data` 컬럼에 프론트 `Trip` 타입 JSON 을 그대로 저장하고, 아직 일정이 안 만들어진
   대화는 `NULL` 입니다(사이드바에 💬 아이콘 · "대화 중" 으로 표시). `bookmarked` 로 북마크 목록을 나눕니다.
+  `course_plans` 에는 이미 만든 코스별 일정 `{ [courseId]: Trip }` 을 저장합니다. 목적지·날짜·인원이 바뀌거나
+  같은 배지의 코스 이름이 바뀌면(코스 재추천) 그 저장본은 버립니다.
 - **`chat_messages`** — 여행별 대화. `seq`(AUTO_INCREMENT) 로 순서를 보장하고 `hint` · `confirmation` · `course_ids` 도 저장해
   다시 열었을 때 채팅 화면이 그대로 복원됩니다.
 - 두 테이블 모두 `ON DELETE CASCADE` 라 사용자를 지우면 함께 정리됩니다. 다른 사용자의 여행은 `404` 로 숨깁니다.
@@ -110,7 +113,7 @@ Express + `mariadb` 드라이버로 만든 인증 API, 여행 저장 API, Claude
   (`"경주 1박 2일 벚꽃 여행 추천해 줘"`, `"2일차 저녁은 조용한 식당으로 바꿔줘"`, `"예산 얼마야"` 등)
   대화와 일정은 사용자별로 DB 에 저장되어, 사이드바 "최근 검색"에서 다시 열면 채팅과 우측 화면이 그대로 복원됩니다.
   항목 위에 마우스를 올리면 ☆(북마크) · ×(삭제) 버튼이 나타납니다.
-- **코스 선택**: A/B/C 코스 카드를 고르면 그 코스 기준으로 일정을 다시 짜 달라고 AI 에 요청합니다.
+- **코스 선택**: A/B/C 코스 카드를 고르면, 이미 만든 코스는 서버 저장본을 바로 불러오고 처음 고르는 코스만 AI 에 일정을 요청합니다.
 - **Day 탭 / 뷰 전환**: 타임라인·지도·동선 뷰와 Day 필터가 서로 연동됩니다.
 - **지도**: 확대/축소, 핀 선택, Day별 동선 필터. 동선 요약에서 Day를 누르면 지도가 그 날로 이동합니다.
 - **설정**: 모든 컨트롤이 동작하며 "저장"을 누를 때만 반영됩니다(변경 전에는 저장/취소 비활성).

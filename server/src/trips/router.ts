@@ -7,6 +7,7 @@ import {
   listMessages,
   listTrips,
   setBookmarked,
+  switchToSavedCourse,
   toChatMessage,
   toSummary,
   tripDataOf,
@@ -57,6 +58,29 @@ tripsRouter.patch('/:id', async (req, res, next) => {
     await setBookmarked(row.id, body.bookmarked)
     const updated = await findTrip(req.userId!, row.id)
     res.json({ summary: toSummary(updated ?? row) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+/**
+ * PUT /api/trips/:id/course  { courseId } → { trip: Trip | null, summary }
+ * 이미 만들어 둔 코스면 그 일정으로 바꿔 돌려준다. 아직 없으면 trip 이 null 이고 아무것도 바꾸지 않는다
+ * (프론트가 AI 에게 그 코스로 일정을 짜 달라고 요청한다).
+ */
+tripsRouter.put('/:id/course', async (req, res, next) => {
+  try {
+    const row = await findTrip(req.userId!, req.params.id)
+    if (!row) throw NOT_FOUND()
+
+    const body = (req.body ?? {}) as Record<string, unknown>
+    if (typeof body.courseId !== 'string' || !body.courseId) {
+      throw new HttpError(400, 'VALIDATION', 'courseId 값이 필요해요.')
+    }
+
+    const trip = await switchToSavedCourse(row, body.courseId)
+    const updated = trip ? await findTrip(req.userId!, row.id) : row
+    res.json({ trip, summary: toSummary(updated ?? row) })
   } catch (err) {
     next(err)
   }

@@ -36,6 +36,7 @@ export async function ensureSchema() {
       user_id     CHAR(36)     NOT NULL,
       title       VARCHAR(100) NOT NULL,
       data        LONGTEXT     NULL,
+      course_plans LONGTEXT    NULL,
       bookmarked  TINYINT(1)   NOT NULL DEFAULT 0,
       created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -44,6 +45,9 @@ export async function ensureSchema() {
       CONSTRAINT fk_trips_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
+
+  /* 코스별 일정 저장본 — 이 컬럼이 생기기 전에 만든 DB 에도 추가한다 */
+  await pool.query('ALTER TABLE trips ADD COLUMN IF NOT EXISTS course_plans LONGTEXT NULL AFTER data')
 
   /* 여행별 대화. seq 로 순서를 보장한다 */
   await pool.query(`
@@ -96,6 +100,11 @@ export interface TripRow {
   title: string
   /** Trip JSON 문자열. 일정이 아직 없으면 null */
   data: string | null
+  /**
+   * 이미 만들어 둔 코스별 일정 JSON 문자열 `{ [courseId]: Trip }`.
+   * 코스 카드를 다시 고르면 AI 를 부르지 않고 여기서 꺼낸다.
+   */
+  course_plans: string | null
   bookmarked: number
   created_at: Date
   updated_at: Date
