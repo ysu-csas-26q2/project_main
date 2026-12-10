@@ -1,9 +1,10 @@
 /* ------------------------------------------------------------------
  * 카카오(다음) 우편번호 서비스
- * https://postcode.map.daum.net/guide — 키 없이 무료로 쓸 수 있다.
+ * https://postcode.map.kakao.com/guide — 키 없이 무료로 쓸 수 있다.
+ * (t1.daumcdn.net 주소는 2026년 말 종료 예정이라 t1.kakaocdn.net 을 쓴다)
  * ------------------------------------------------------------------ */
 
-const SCRIPT_URL = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
+const SCRIPT_URL = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
 
 /** oncomplete 로 넘어오는 값 중 실제로 쓰는 필드만 */
 export interface PostcodeResult {
